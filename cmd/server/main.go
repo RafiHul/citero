@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"citero-api/internal/auth"
 	"citero-api/internal/config"
 	"citero-api/internal/database"
 	"citero-api/internal/httpx"
@@ -31,6 +32,14 @@ func main() {
 			log.Printf("gagal menutup koneksi database: %v", err)
 		}
 	}()
+
+	jwtMgr, err := auth.NewJWTManager(cfg.JWTSecret, time.Duration(cfg.JWTTTLHours)*time.Hour)
+	if err != nil {
+		log.Fatalf("gagal inisialisasi JWT manager: %v", err)
+	}
+
+	authSvc := auth.NewService(db, jwtMgr)
+	authHandler := auth.NewHandler(authSvc)
 
 	if cfg.AppEnv == "production" {
 		gin.SetMode(gin.ReleaseMode)
@@ -58,6 +67,18 @@ func main() {
 			"env":      cfg.AppEnv,
 		})
 	})
+
+	v1 := r.Group("/api/v1")
+	{
+		v1.POST("/auth/register-org", authHandler.RegisterOrg)
+		v1.POST("/auth/login", authHandler.Login)
+
+		protected := v1.Group("")
+		protected.Use(auth.RequireAuth(jwtMgr, authSvc))
+		{
+			protected.GET("/me", authHandler.Me)
+		}
+	}
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
