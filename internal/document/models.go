@@ -49,6 +49,7 @@ type DocumentChunk struct {
 	ID             uuid.UUID       `gorm:"type:uuid;default:gen_random_uuid();primaryKey"`
 	OrganizationID uuid.UUID       `gorm:"type:uuid;column:organization_id;not null"`
 	DocumentID     uuid.UUID       `gorm:"type:uuid;column:document_id;not null"`
+	Document       *Document       `gorm:"foreignKey:DocumentID"`
 	ChunkIndex     int             `gorm:"column:chunk_index;not null"`
 	PageNumber     *int            `gorm:"column:page_number"`
 	SectionTitle   *string         `gorm:"column:section_title"`

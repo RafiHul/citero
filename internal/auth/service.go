@@ -267,13 +267,15 @@ func (s *Service) GetMe(ctx context.Context, actor *Actor) (*MeResponse, error) 
 		return nil, err
 	}
 
-	var llmConfigured bool
+	var llmCount int64
 	err := s.db.WithContext(ctx).
-		Raw("SELECT EXISTS(SELECT 1 FROM organization_llm_settings WHERE organization_id = ?)", actor.OrgID).
-		Scan(&llmConfigured).Error
+		Model(&orgLLMSettingRef{}).
+		Where("organization_id = ?", actor.OrgID).
+		Count(&llmCount).Error
 	if err != nil {
 		return nil, err
 	}
+	llmConfigured := llmCount > 0
 
 	return &MeResponse{
 		User: MeUserDTO{

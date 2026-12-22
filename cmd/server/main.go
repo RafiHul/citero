@@ -11,6 +11,7 @@ import (
 
 	"citero-api/internal/aiclient"
 	"citero-api/internal/auth"
+	"citero-api/internal/chat"
 	"citero-api/internal/config"
 	"citero-api/internal/crypto"
 	"citero-api/internal/database"
@@ -81,6 +82,10 @@ func main() {
 	docSvc := document.NewService(db, s3Store, ai, cfg.MaxUploadMB)
 	docHandler := document.NewHandler(docSvc, cfg.MaxUploadMB)
 
+	chunkRepo := chat.NewPGVectorRepository(db)
+	chatSvc := chat.NewService(db, chunkRepo, settingsSvc, ai, cfg.RAGSimilarityThreshold)
+	chatHandler := chat.NewHandler(chatSvc)
+
 	if cfg.AppEnv == "production" {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -117,6 +122,11 @@ func main() {
 		protected.Use(auth.RequireAuth(jwtMgr, authSvc))
 		{
 			protected.GET("/me", authHandler.Me)
+
+			protected.POST("/chat/ask", chatHandler.Ask)
+			protected.GET("/chat/sessions", chatHandler.ListSessions)
+			protected.GET("/chat/sessions/:id/messages", chatHandler.GetSessionMessages)
+			protected.GET("/chunks/:id", chatHandler.GetChunk)
 
 			admin := protected.Group("")
 			admin.Use(auth.RequireAdmin())

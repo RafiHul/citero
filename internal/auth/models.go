@@ -55,6 +55,15 @@ func (UserDivision) TableName() string {
 	return "user_divisions"
 }
 
+// orgLLMSettingRef dipakai oleh GetMe melalui GORM Model untuk mengecek keberadaan pengaturan LLM organisasi.
+type orgLLMSettingRef struct {
+	OrganizationID uuid.UUID `gorm:"type:uuid;column:organization_id;primaryKey"`
+}
+
+func (orgLLMSettingRef) TableName() string {
+	return "organization_llm_settings"
+}
+
 // DTOs sesuai api_contract.md
 
 type DivisionDTO struct {
