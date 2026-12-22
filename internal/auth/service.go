@@ -3,12 +3,13 @@ package auth
 import (
 	"context"
 	"errors"
-	"net/mail"
 	"regexp"
 	"strings"
 
+	"citero-api/internal/database"
+	"citero-api/internal/httpx"
+
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
 )
 
@@ -20,14 +21,6 @@ var (
 
 	slugRegex = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 )
-
-type ValidationFault struct {
-	Fields map[string]string
-}
-
-func (v *ValidationFault) Error() string {
-	return "validasi input gagal"
-}
 
 type RegisterOrgInput struct {
 	OrganizationName string `json:"organization_name"`
@@ -90,14 +83,14 @@ func (s *Service) RegisterOrg(ctx context.Context, in RegisterOrgInput) (*AuthRe
 	if adminName == "" || len(adminName) > 150 {
 		fields["admin_name"] = "Nama admin wajib diisi (maksimal 150 karakter)"
 	}
-	if !isValidEmail(email) {
+	if !httpx.IsValidEmail(email) {
 		fields["email"] = "Format email tidak valid"
 	}
 	if len(password) < 8 || len([]byte(password)) > 72 {
 		fields["password"] = "Password wajib 8-72 karakter"
 	}
 	if len(fields) > 0 {
-		return nil, &ValidationFault{Fields: fields}
+		return nil, httpx.NewValidationFault(fields)
 	}
 
 	passwordHash, err := HashPassword(password)
@@ -115,7 +108,7 @@ func (s *Service) RegisterOrg(ctx context.Context, in RegisterOrgInput) (*AuthRe
 			Slug: orgSlug,
 		}
 		if err := tx.Create(&org).Error; err != nil {
-			if isUniqueViolation(err) {
+			if database.IsUniqueViolation(err) {
 				return ErrSlugTaken
 			}
 			return err
@@ -177,7 +170,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*AuthResponse, erro
 		fields["password"] = "Password wajib diisi"
 	}
 	if len(fields) > 0 {
-		return nil, &ValidationFault{Fields: fields}
+		return nil, httpx.NewValidationFault(fields)
 	}
 
 	var org Organization
@@ -298,23 +291,4 @@ func (s *Service) GetMe(ctx context.Context, actor *Actor) (*MeResponse, error) 
 			LLMConfigured: llmConfigured,
 		},
 	}, nil
-}
-
-func isValidEmail(email string) bool {
-	if email == "" || len(email) > 255 {
-		return false
-	}
-	parsed, err := mail.ParseAddress(email)
-	return err == nil && parsed.Address == email && strings.Contains(email, "@")
-}
-
-func isUniqueViolation(err error) bool {
-	if errors.Is(err, gorm.ErrDuplicatedKey) {
-		return true
-	}
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-		return true
-	}
-	return false
 }

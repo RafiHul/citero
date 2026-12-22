@@ -38,7 +38,7 @@ func (f *fakeAuthService) RegisterOrg(_ context.Context, in RegisterOrgInput) (*
 		return nil, ErrSlugTaken
 	}
 	if in.OrganizationSlug == "" {
-		return nil, &ValidationFault{Fields: map[string]string{"organization_slug": "wajib diisi"}}
+		return nil, httpx.SingleFieldFault("organization_slug", "wajib diisi")
 	}
 	orgID := uuid.New()
 	userID := uuid.New()

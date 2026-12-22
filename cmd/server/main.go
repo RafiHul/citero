@@ -9,10 +9,16 @@ import (
 	"syscall"
 	"time"
 
+	"citero-api/internal/aiclient"
 	"citero-api/internal/auth"
 	"citero-api/internal/config"
+	"citero-api/internal/crypto"
 	"citero-api/internal/database"
+	"citero-api/internal/document"
 	"citero-api/internal/httpx"
+	"citero-api/internal/organization"
+	"citero-api/internal/settings"
+	"citero-api/internal/storage"
 
 	"github.com/gin-gonic/gin"
 )
@@ -38,8 +44,42 @@ func main() {
 		log.Fatalf("gagal inisialisasi JWT manager: %v", err)
 	}
 
+	cipher, err := crypto.NewCipher(cfg.AppEncryptionKey)
+	if err != nil {
+		log.Fatalf("gagal inisialisasi AES cipher: %v", err)
+	}
+
+	s3Store, err := storage.NewS3Storage(context.Background(), storage.S3Options{
+		Endpoint:        cfg.S3Endpoint,
+		Region:          cfg.S3Region,
+		Bucket:          cfg.S3Bucket,
+		AccessKeyID:     cfg.S3AccessKeyID,
+		SecretAccessKey: cfg.S3SecretAccessKey,
+		UsePathStyle:    cfg.S3UsePathStyle,
+	})
+	if err != nil {
+		log.Fatalf("gagal inisialisasi S3 storage: %v", err)
+	}
+
+	var ai aiclient.Client
+	if cfg.AIMockMode {
+		log.Println("AI_MOCK_MODE=true: menggunakan MockClient untuk layanan AI")
+		ai = aiclient.NewMockClient()
+	} else {
+		ai = aiclient.NewHTTPClient(cfg.AIServiceURL, cfg.InternalAPIKey)
+	}
+
 	authSvc := auth.NewService(db, jwtMgr)
 	authHandler := auth.NewHandler(authSvc)
+
+	orgSvc := organization.NewService(db)
+	orgHandler := organization.NewHandler(orgSvc)
+
+	settingsSvc := settings.NewService(db, cipher)
+	settingsHandler := settings.NewHandler(settingsSvc)
+
+	docSvc := document.NewService(db, s3Store, ai, cfg.MaxUploadMB)
+	docHandler := document.NewHandler(docSvc, cfg.MaxUploadMB)
 
 	if cfg.AppEnv == "production" {
 		gin.SetMode(gin.ReleaseMode)
@@ -77,6 +117,25 @@ func main() {
 		protected.Use(auth.RequireAuth(jwtMgr, authSvc))
 		{
 			protected.GET("/me", authHandler.Me)
+
+			admin := protected.Group("")
+			admin.Use(auth.RequireAdmin())
+			{
+				admin.GET("/divisions", orgHandler.ListDivisions)
+				admin.POST("/divisions", orgHandler.CreateDivision)
+
+				admin.GET("/users", orgHandler.ListUsers)
+				admin.POST("/users", orgHandler.CreateUser)
+				admin.PATCH("/users/:id", orgHandler.UpdateUser)
+
+				admin.GET("/settings/llm", settingsHandler.GetLLM)
+				admin.PUT("/settings/llm", settingsHandler.PutLLM)
+
+				admin.GET("/documents", docHandler.ListDocuments)
+				admin.POST("/documents", docHandler.UploadDocument)
+				admin.PATCH("/documents/:id", docHandler.UpdateDocument)
+				admin.DELETE("/documents/:id", docHandler.DeleteDocument)
+			}
 		}
 	}
 
@@ -105,4 +164,5 @@ func main() {
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.Printf("gagal melakukan graceful shutdown: %v", err)
 	}
+	docSvc.WaitIndexingJobs()
 }

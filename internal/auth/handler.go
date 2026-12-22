@@ -26,7 +26,7 @@ func (h *Handler) RegisterOrg(c *gin.Context) {
 
 	resp, err := h.svc.RegisterOrg(c.Request.Context(), req)
 	if err != nil {
-		var valErr *ValidationFault
+		var valErr *httpx.ValidationFault
 		switch {
 		case errors.As(err, &valErr):
 			httpx.ValidationError(c, "Validasi input gagal", valErr.Fields)
@@ -50,7 +50,7 @@ func (h *Handler) Login(c *gin.Context) {
 
 	resp, err := h.svc.Login(c.Request.Context(), req)
 	if err != nil {
-		var valErr *ValidationFault
+		var valErr *httpx.ValidationFault
 		switch {
 		case errors.As(err, &valErr):
 			httpx.ValidationError(c, "Validasi input gagal", valErr.Fields)
