@@ -1,0 +1,10 @@
+# Binaries
+bin/
+*.exe
+*.out
+
+# Environment
+.env
+
+# OS & Editor
+.DS_Store
