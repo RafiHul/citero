@@ -1,11 +1,14 @@
 package document
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"net/http"
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"citero-api/internal/auth"
 	"citero-api/internal/httpx"
@@ -131,16 +134,16 @@ func validateUploadInput(in UploadDocumentInput, maxUploadBytes int64) (*cleanUp
 		fields["file"] = "File dokumen tidak boleh kosong"
 	} else if int64(len(in.FileBytes)) > maxUploadBytes {
 		fields["file"] = fmt.Sprintf("Ukuran file melebihi batas maksimal %d MB", maxUploadBytes/(1024*1024))
+	} else if sigErr := validateFileContentSignature(fileType, in.FileBytes); sigErr != "" {
+		fields["file"] = sigErr
 	}
 
 	if len(fields) > 0 {
 		return nil, httpx.NewValidationFault(fields)
 	}
 
-	contentType := strings.TrimSpace(in.ContentType)
-	if contentType == "" {
-		contentType = defaultMimeType(fileType)
-	}
+	// Content-Type ke S3 selalu ditentukan oleh server berdasarkan tipe yang sudah diverifikasi (tidak mempercayai header klien).
+	contentType := defaultMimeType(fileType)
 
 	return &cleanUploadDoc{
 		title:       title,
@@ -300,6 +303,30 @@ func defaultMimeType(fileType string) string {
 	default:
 		return "text/plain; charset=utf-8"
 	}
+}
+
+// validateFileContentSignature memeriksa magic bytes / encoding isi file agar cocok dengan ekstensinya.
+func validateFileContentSignature(fileType string, data []byte) string {
+	switch fileType {
+	case "pdf":
+		if !bytes.HasPrefix(data, []byte("%PDF-")) {
+			return "Isi file tidak valid: bukan dokumen PDF yang sah"
+		}
+	case "docx":
+		// DOCX adalah arsip OpenXML berbasis ZIP ("PK\x03\x04")
+		if len(data) < 4 || !bytes.HasPrefix(data, []byte{'P', 'K', 0x03, 0x04}) {
+			return "Isi file tidak valid: bukan dokumen DOCX yang sah"
+		}
+	case "txt", "md":
+		if bytes.IndexByte(data, 0x00) != -1 || !utf8.Valid(data) {
+			return "Isi file teks/markdown wajib berformat teks UTF-8 yang valid"
+		}
+		sniffed := http.DetectContentType(data)
+		if !strings.HasPrefix(sniffed, "text/") && sniffed != "application/octet-stream" {
+			return "Isi file tidak cocok dengan format teks/markdown"
+		}
+	}
+	return ""
 }
 
 func isValidAccessLevel(v string) bool {

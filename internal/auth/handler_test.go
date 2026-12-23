@@ -137,7 +137,7 @@ func TestRegisterAndLoginHandlers(t *testing.T) {
 		t.Fatalf("expected 409, got %d", rec.Code)
 	}
 
-	// 3. Inactive login -> 403 FORBIDDEN
+	// 3. Inactive login -> respons disamakan 401 UNAUTHORIZED (anti user enumeration)
 	inactiveBody, _ := json.Marshal(LoginInput{
 		OrganizationSlug: "klinik-sehat",
 		Email:            "inactive@example.com",
@@ -145,8 +145,70 @@ func TestRegisterAndLoginHandlers(t *testing.T) {
 	})
 	rec = httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(inactiveBody)))
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("expected 403 for inactive user, got %d", rec.Code)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected uniform 401 for inactive user (anti-enumeration), got %d", rec.Code)
+	}
+}
+
+type fakeLoginGuard struct {
+	failures    int
+	maxFailures int
+}
+
+func (g *fakeLoginGuard) Check(_ context.Context, _, _, _ string) (bool, int, error) {
+	if g.failures >= g.maxFailures {
+		return true, 900, nil
+	}
+	return false, 0, nil
+}
+
+func (g *fakeLoginGuard) RecordFailure(_ context.Context, _, _, _ string) error {
+	g.failures++
+	return nil
+}
+
+func (g *fakeLoginGuard) Reset(_ context.Context, _, _, _ string) error {
+	g.failures = 0
+	return nil
+}
+
+func TestLoginLockoutBlocksRepeatedFailures(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	svc := newFakeAuthService()
+	guard := &fakeLoginGuard{maxFailures: 2}
+	h := NewHandler(svc).WithLoginGuard(guard)
+
+	r := gin.New()
+	r.POST("/api/v1/auth/login", h.Login)
+
+	wrongBody, _ := json.Marshal(LoginInput{
+		OrganizationSlug: "klinik-sehat",
+		Email:            "budi@klinik.id",
+		Password:         "wrong",
+	})
+
+	// 2 kali salah password -> 401
+	for i := 0; i < 2; i++ {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(wrongBody)))
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("expected 401 on wrong password #%d, got %d", i+1, rec.Code)
+		}
+	}
+
+	// Percobaan ke-3 (meski password benar!) wajib ditolak 429 selama masa lockout
+	rightBody, _ := json.Marshal(LoginInput{
+		OrganizationSlug: "klinik-sehat",
+		Email:            "budi@klinik.id",
+		Password:         "StrongPass123!",
+	})
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(rightBody)))
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("expected 429 TOO_MANY_REQUESTS during lockout, got %d", rec.Code)
+	}
+	if rec.Header().Get("Retry-After") != "900" {
+		t.Fatalf("expected Retry-After: 900, got %q", rec.Header().Get("Retry-After"))
 	}
 }
 

@@ -123,6 +123,17 @@ type SessionSummaryDTO struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+type PaginationMeta struct {
+	Page  int   `json:"page"`
+	Limit int   `json:"limit"`
+	Total int64 `json:"total"`
+}
+
+type ListSessionsResponse struct {
+	Sessions []SessionSummaryDTO `json:"sessions"`
+	Meta     PaginationMeta      `json:"meta"`
+}
+
 type SessionHeaderDTO struct {
 	ID    uuid.UUID `json:"id"`
 	Title string    `json:"title"`

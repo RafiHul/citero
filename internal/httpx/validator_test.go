@@ -32,4 +32,14 @@ func TestValidatorHelpers(t *testing.T) {
 	if page != 1 || limit != 100 || offset != 0 {
 		t.Fatalf("unexpected normalized pagination: page=%d limit=%d offset=%d", page, limit, offset)
 	}
+
+	if msg := ValidatePasswordStrength("Short1!"); msg == "" {
+		t.Fatal("expected <10 char password to be rejected")
+	}
+	if msg := ValidatePasswordStrength("onlyletterswithoutdigits"); msg == "" {
+		t.Fatal("expected letters-only password to be rejected")
+	}
+	if msg := ValidatePasswordStrength("StrongPass123!"); msg != "" {
+		t.Fatalf("expected strong password to pass, got %q", msg)
+	}
 }

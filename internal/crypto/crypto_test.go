@@ -25,6 +25,20 @@ func TestAESGCMRoundTripAndSecurity(t *testing.T) {
 	if enc1 == enc2 {
 		t.Fatal("expected random nonce to produce distinct ciphertexts for identical plaintexts")
 	}
+	if !strings.HasPrefix(enc1, "v1:") {
+		t.Fatalf("expected v1: version prefix on ciphertext, got %q", enc1)
+	}
+
+	// Legacy ciphertext tanpa prefix "v1:" tetap bisa didekripsi (backward compatibility)
+	legacyRaw := strings.TrimPrefix(enc1, "v1:")
+	if decLegacy, err := c.Decrypt(legacyRaw); err != nil || decLegacy != secret {
+		t.Fatalf("expected legacy unprefixed ciphertext to decrypt cleanly, got %q err=%v", decLegacy, err)
+	}
+
+	// Unknown version prefix wajib ditolak dengan ErrUnsupportedKeyVersion
+	if _, err := c.Decrypt("v99:" + legacyRaw); err != ErrUnsupportedKeyVersion {
+		t.Fatalf("expected ErrUnsupportedKeyVersion, got %v", err)
+	}
 
 	dec, err := c.Decrypt(enc1)
 	if err != nil {

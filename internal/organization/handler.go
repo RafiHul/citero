@@ -44,8 +44,7 @@ func (h *Handler) CreateDivision(c *gin.Context) {
 	}
 
 	var req CreateDivisionInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.BadRequest(c, "Format JSON tidak valid", nil)
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 
@@ -101,8 +100,7 @@ func (h *Handler) CreateUser(c *gin.Context) {
 	}
 
 	var req CreateUserInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.BadRequest(c, "Format JSON tidak valid", nil)
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 
@@ -137,8 +135,7 @@ func (h *Handler) UpdateUser(c *gin.Context) {
 	}
 
 	var req UpdateUserInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.BadRequest(c, "Format JSON tidak valid", nil)
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 

@@ -1,7 +1,9 @@
 package auth
 
 import (
+	"context"
 	"errors"
+	"log"
 	"net/http"
 
 	"citero-api/internal/httpx"
@@ -9,18 +11,30 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// LoginGuard mengabstraksi mekanisme lockout percobaan login gagal (misal berbasis Redis).
+type LoginGuard interface {
+	Check(ctx context.Context, ip, orgSlug, email string) (locked bool, retryAfterSec int, err error)
+	RecordFailure(ctx context.Context, ip, orgSlug, email string) error
+	Reset(ctx context.Context, ip, orgSlug, email string) error
+}
+
 type Handler struct {
-	svc AuthService
+	svc        AuthService
+	loginGuard LoginGuard
 }
 
 func NewHandler(svc AuthService) *Handler {
 	return &Handler{svc: svc}
 }
 
+func (h *Handler) WithLoginGuard(guard LoginGuard) *Handler {
+	h.loginGuard = guard
+	return h
+}
+
 func (h *Handler) RegisterOrg(c *gin.Context) {
 	var req RegisterOrgInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.BadRequest(c, "Format JSON tidak valid", nil)
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 
@@ -43,25 +57,53 @@ func (h *Handler) RegisterOrg(c *gin.Context) {
 
 func (h *Handler) Login(c *gin.Context) {
 	var req LoginInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.BadRequest(c, "Format JSON tidak valid", nil)
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 
-	resp, err := h.svc.Login(c.Request.Context(), req)
+	clientIP := c.ClientIP()
+	ctx := c.Request.Context()
+
+	if h.loginGuard != nil {
+		locked, retrySec, guardErr := h.loginGuard.Check(ctx, clientIP, req.OrganizationSlug, req.Email)
+		if guardErr != nil {
+			log.Printf("login guard check error: %v", guardErr)
+			httpx.Error(c, http.StatusServiceUnavailable, httpx.CodeInternalError, "Layanan proteksi login sedang tidak tersedia", nil)
+			return
+		}
+		if locked {
+			httpx.TooManyRequests(
+				c,
+				"Terlalu banyak percobaan login gagal. Akun dikunci sementara demi keamanan.",
+				retrySec,
+			)
+			return
+		}
+	}
+
+	resp, err := h.svc.Login(ctx, req)
 	if err != nil {
 		var valErr *httpx.ValidationFault
 		switch {
 		case errors.As(err, &valErr):
 			httpx.ValidationError(c, "Validasi input gagal", valErr.Fields)
-		case errors.Is(err, ErrInvalidCredentials):
+		case errors.Is(err, ErrInvalidCredentials), errors.Is(err, ErrAccountInactive):
+			if h.loginGuard != nil {
+				if recErr := h.loginGuard.RecordFailure(ctx, clientIP, req.OrganizationSlug, req.Email); recErr != nil {
+					log.Printf("login guard record failure error: %v", recErr)
+				}
+			}
 			httpx.Unauthorized(c, "Slug organisasi, email, atau password salah")
-		case errors.Is(err, ErrAccountInactive):
-			httpx.Forbidden(c, err.Error())
 		default:
 			httpx.InternalError(c, "")
 		}
 		return
+	}
+
+	if h.loginGuard != nil {
+		if rstErr := h.loginGuard.Reset(ctx, clientIP, req.OrganizationSlug, req.Email); rstErr != nil {
+			log.Printf("login guard reset error: %v", rstErr)
+		}
 	}
 
 	c.JSON(http.StatusOK, resp)

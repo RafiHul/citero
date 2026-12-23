@@ -3,6 +3,7 @@ package chat
 import (
 	"errors"
 	"net/http"
+	"strconv"
 
 	"citero-api/internal/aiclient"
 	"citero-api/internal/auth"
@@ -29,8 +30,7 @@ func (h *Handler) Ask(c *gin.Context) {
 	}
 
 	var req AskRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.BadRequest(c, "Format JSON tidak valid", nil)
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 
@@ -46,6 +46,14 @@ func (h *Handler) Ask(c *gin.Context) {
 				http.StatusUnprocessableEntity,
 				httpx.CodeLLMNotConfigured,
 				"Pengaturan LLM organisasi belum dikonfigurasi. Silakan hubungi Admin perusahaan Anda.",
+				nil,
+			)
+		case errors.Is(err, settings.ErrUnsafeLLMBaseURL):
+			httpx.Error(
+				c,
+				http.StatusUnprocessableEntity,
+				httpx.CodeValidationError,
+				"Base URL LLM organisasi tidak diizinkan oleh kebijakan keamanan jaringan. Silakan perbarui di Pengaturan LLM.",
 				nil,
 			)
 		case errors.Is(err, ErrSessionNotFound):
@@ -74,13 +82,36 @@ func (h *Handler) ListSessions(c *gin.Context) {
 		return
 	}
 
-	sessions, err := h.svc.ListSessions(c.Request.Context(), actor)
+	page, err := parsePositiveIntQuery(c, "page", 1)
+	if err != nil {
+		httpx.BadRequest(c, "Parameter 'page' harus berupa angka bulat positif", nil)
+		return
+	}
+	limit, err := parsePositiveIntQuery(c, "limit", 20)
+	if err != nil {
+		httpx.BadRequest(c, "Parameter 'limit' harus berupa angka bulat positif", nil)
+		return
+	}
+
+	resp, err := h.svc.ListSessions(c.Request.Context(), actor, page, limit)
 	if err != nil {
 		httpx.InternalError(c, "")
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"sessions": sessions})
+	c.JSON(http.StatusOK, resp)
+}
+
+func parsePositiveIntQuery(c *gin.Context, key string, fallback int) (int, error) {
+	raw := c.Query(key)
+	if raw == "" {
+		return fallback, nil
+	}
+	v, err := strconv.Atoi(raw)
+	if err != nil || v <= 0 {
+		return 0, errors.New("invalid positive int")
+	}
+	return v, nil
 }
 
 func (h *Handler) GetSessionMessages(c *gin.Context) {

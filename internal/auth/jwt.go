@@ -14,7 +14,7 @@ const (
 )
 
 var (
-	ErrInvalidJWTSecret = errors.New("jwt secret minimal 16 karakter")
+	ErrInvalidJWTSecret = errors.New("jwt secret minimal 32 karakter")
 	ErrInvalidToken     = errors.New("token tidak valid atau sudah kedaluwarsa")
 	ErrInvalidRole      = errors.New("peran pengguna tidak valid")
 )
@@ -39,7 +39,7 @@ type JWTManager struct {
 }
 
 func NewJWTManager(secret string, ttl time.Duration) (*JWTManager, error) {
-	if len(secret) < 16 {
+	if len(secret) < 32 {
 		return nil, ErrInvalidJWTSecret
 	}
 	if ttl <= 0 {

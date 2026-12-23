@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/mail"
 	"strings"
+	"unicode"
 
 	"github.com/google/uuid"
 )
@@ -65,4 +66,27 @@ func NormalizePagination(page, limit int) (cleanPage int, cleanLimit int, offset
 	}
 	offset = (cleanPage - 1) * cleanLimit
 	return cleanPage, cleanLimit, offset
+}
+
+// ValidatePasswordStrength memvalidasi kekuatan password pengguna:
+// minimal 10 karakter, maksimal 72 byte (batas bcrypt), serta wajib memuat huruf dan angka/simbol.
+func ValidatePasswordStrength(password string) string {
+	if len([]rune(password)) < 10 || len([]byte(password)) > 72 {
+		return "Password wajib 10-72 karakter"
+	}
+
+	hasLetter := false
+	hasDigitOrSymbol := false
+	for _, r := range password {
+		if unicode.IsLetter(r) {
+			hasLetter = true
+		} else if unicode.IsNumber(r) || unicode.IsPunct(r) || unicode.IsSymbol(r) {
+			hasDigitOrSymbol = true
+		}
+	}
+
+	if !hasLetter || !hasDigitOrSymbol {
+		return "Password wajib mengandung kombinasi huruf dan angka atau simbol"
+	}
+	return ""
 }

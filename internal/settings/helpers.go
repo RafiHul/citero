@@ -1,7 +1,9 @@
 package settings
 
 import (
+	"context"
 	"errors"
+	"net/netip"
 	"net/url"
 	"strings"
 	"time"
@@ -19,6 +21,13 @@ const (
 	defaultMaxTokens   int     = 1024
 )
 
+var (
+	cgnatPrefix    = netip.MustParsePrefix("100.64.0.0/10")
+	thisNetPrefix  = netip.MustParsePrefix("0.0.0.0/8")
+	reservedPrefix = netip.MustParsePrefix("240.0.0.0/4")
+	benchPrefix    = netip.MustParsePrefix("198.18.0.0/15")
+)
+
 type cleanUpsertLLM struct {
 	baseURL     string
 	apiKey      string
@@ -27,7 +36,7 @@ type cleanUpsertLLM struct {
 	maxTokens   int
 }
 
-func validateUpsertInput(in UpsertLLMSettingsInput) (*cleanUpsertLLM, error) {
+func validateUpsertInput(ctx context.Context, in UpsertLLMSettingsInput, policy URLPolicy) (*cleanUpsertLLM, error) {
 	baseURL := strings.TrimRight(strings.TrimSpace(in.BaseURL), "/")
 	apiKey := strings.TrimSpace(in.APIKey)
 	modelName := strings.TrimSpace(in.ModelName)
@@ -43,8 +52,8 @@ func validateUpsertInput(in UpsertLLMSettingsInput) (*cleanUpsertLLM, error) {
 	}
 
 	fields := make(map[string]string)
-	if !isValidHTTPBaseURL(baseURL) {
-		fields["base_url"] = "Base URL wajib berupa URL http/https yang valid (contoh: https://openrouter.ai/api/v1)"
+	if urlErrMsg := validateSafeLLMBaseURL(ctx, baseURL, policy); urlErrMsg != "" {
+		fields["base_url"] = urlErrMsg
 	}
 	if modelName == "" || len(modelName) > 150 {
 		fields["model_name"] = "Nama model wajib diisi (maksimal 150 karakter)"
@@ -69,21 +78,97 @@ func validateUpsertInput(in UpsertLLMSettingsInput) (*cleanUpsertLLM, error) {
 	}, nil
 }
 
-func isValidHTTPBaseURL(raw string) bool {
+// validateSafeLLMBaseURL mencegah serangan SSRF melalui konfigurasi Base URL LLM organisasi.
+func validateSafeLLMBaseURL(ctx context.Context, raw string, policy URLPolicy) string {
 	if raw == "" {
-		return false
+		return "Base URL wajib diisi (contoh: https://openrouter.ai/api/v1)"
 	}
-	parsed, err := url.ParseRequestURI(raw)
-	if err != nil {
-		return false
+
+	parsed, err := url.Parse(raw)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return "Base URL wajib berupa URL http/https yang valid"
 	}
-	if parsed.Scheme != "http" && parsed.Scheme != "https" {
-		return false
+	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "Base URL tidak boleh menyertakan kredensial, query string, atau fragment"
 	}
-	if parsed.Host == "" || parsed.User != nil {
-		return false
+	if policy.RequireHTTPS && parsed.Scheme != "https" {
+		return "Base URL wajib menggunakan HTTPS di environment production"
 	}
-	return true
+
+	host := strings.ToLower(strings.TrimSpace(parsed.Hostname()))
+	if host == "" {
+		return "Host pada Base URL tidak valid"
+	}
+
+	if policy.AllowPrivateHosts {
+		return ""
+	}
+
+	if isBlockedHostname(host) {
+		return "Base URL tidak boleh mengarah ke host lokal atau internal"
+	}
+
+	// Jika host berupa literal IP (IPv4 / IPv6)
+	if addr, parseErr := netip.ParseAddr(host); parseErr == nil {
+		if isBlockedIP(addr) {
+			return "Base URL tidak boleh mengarah ke alamat IP lokal, privat, atau metadata internal"
+		}
+		return ""
+	}
+
+	// Host berupa nama domain: resolusi DNS untuk menolak domain yang menunjuk ke IP internal
+	if policy.ResolveHost == nil {
+		return ""
+	}
+	resolveCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	ips, err := policy.ResolveHost(resolveCtx, host)
+	if err != nil || len(ips) == 0 {
+		return "Domain pada Base URL tidak dapat diverifikasi melalui DNS"
+	}
+	for _, ip := range ips {
+		if isBlockedIP(ip) {
+			return "Domain pada Base URL mengarah ke alamat IP privat atau internal yang dilarang"
+		}
+	}
+
+	return ""
+}
+
+func isBlockedHostname(host string) bool {
+	if host == "localhost" || host == "metadata.google.internal" {
+		return true
+	}
+	for _, suffix := range []string{".localhost", ".local", ".internal", ".home.arpa"} {
+		if strings.HasSuffix(host, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+func isBlockedIP(addr netip.Addr) bool {
+	unmapped := addr.Unmap()
+	if !unmapped.IsValid() {
+		return true
+	}
+	if !unmapped.IsGlobalUnicast() ||
+		unmapped.IsLoopback() ||
+		unmapped.IsPrivate() ||
+		unmapped.IsLinkLocalUnicast() ||
+		unmapped.IsLinkLocalMulticast() ||
+		unmapped.IsMulticast() ||
+		unmapped.IsUnspecified() {
+		return true
+	}
+	if cgnatPrefix.Contains(unmapped) ||
+		thisNetPrefix.Contains(unmapped) ||
+		reservedPrefix.Contains(unmapped) ||
+		benchPrefix.Contains(unmapped) {
+		return true
+	}
+	return false
 }
 
 func findLLMSetting(db *gorm.DB, orgID uuid.UUID) (*OrganizationLLMSetting, error) {

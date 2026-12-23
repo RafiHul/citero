@@ -8,12 +8,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 )
 
+const CurrentKeyVersion = "v1"
+
 var (
-	ErrInvalidKeyLength  = errors.New("kunci enkripsi AES-256 harus tepat 32 byte")
-	ErrEmptyPlaintext    = errors.New("plaintext tidak boleh kosong")
-	ErrInvalidCiphertext = errors.New("ciphertext tidak valid atau rusak")
+	ErrInvalidKeyLength      = errors.New("kunci enkripsi AES-256 harus tepat 32 byte")
+	ErrEmptyPlaintext        = errors.New("plaintext tidak boleh kosong")
+	ErrInvalidCiphertext     = errors.New("ciphertext tidak valid atau rusak")
+	ErrUnsupportedKeyVersion = errors.New("versi kunci enkripsi tidak dikenali")
 )
 
 type Cipher struct {
@@ -39,7 +43,8 @@ func NewCipher(key []byte) (*Cipher, error) {
 	return &Cipher{gcm: gcm}, nil
 }
 
-// Encrypt mengenkripsi plaintext dengan nonce acak baru dan mengembalikan string base64 (nonce || ciphertext).
+// Encrypt mengenkripsi plaintext dengan nonce acak baru dan menyertakan prefix versi kunci "v1:<base64>"
+// agar mendukung rotasi kunci di masa depan.
 func (c *Cipher) Encrypt(plaintext string) (string, error) {
 	if plaintext == "" {
 		return "", ErrEmptyPlaintext
@@ -51,16 +56,25 @@ func (c *Cipher) Encrypt(plaintext string) (string, error) {
 	}
 
 	sealed := c.gcm.Seal(nonce, nonce, []byte(plaintext), nil)
-	return base64.StdEncoding.EncodeToString(sealed), nil
+	return CurrentKeyVersion + ":" + base64.StdEncoding.EncodeToString(sealed), nil
 }
 
-// Decrypt mendekripsi string base64 hasil Encrypt kembali menjadi plaintext.
+// Decrypt mendekripsi ciphertext berprefix "v1:" (serta tetap kompatibel dengan format lama tanpa prefix).
 func (c *Cipher) Decrypt(encodedCiphertext string) (string, error) {
 	if encodedCiphertext == "" {
 		return "", ErrInvalidCiphertext
 	}
 
-	raw, err := base64.StdEncoding.DecodeString(encodedCiphertext)
+	payload := encodedCiphertext
+	if idx := strings.IndexByte(encodedCiphertext, ':'); idx != -1 {
+		version := encodedCiphertext[:idx]
+		if version != CurrentKeyVersion {
+			return "", ErrUnsupportedKeyVersion
+		}
+		payload = encodedCiphertext[idx+1:]
+	}
+
+	raw, err := base64.StdEncoding.DecodeString(payload)
 	if err != nil {
 		return "", ErrInvalidCiphertext
 	}

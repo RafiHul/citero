@@ -5,16 +5,29 @@ import (
 	"errors"
 
 	"citero-api/internal/auth"
+	"citero-api/internal/httpx"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
-func (s *Service) ListSessions(ctx context.Context, actor *auth.Actor) ([]SessionSummaryDTO, error) {
+func (s *Service) ListSessions(ctx context.Context, actor *auth.Actor, page, limit int) (*ListSessionsResponse, error) {
+	cleanPage, cleanLimit, offset := httpx.NormalizePagination(page, limit)
+
+	var total int64
+	if err := s.db.WithContext(ctx).
+		Model(&ChatSession{}).
+		Where("organization_id = ? AND user_id = ?", actor.OrgID, actor.UserID).
+		Count(&total).Error; err != nil {
+		return nil, err
+	}
+
 	var rows []ChatSession
 	err := s.db.WithContext(ctx).
 		Where("organization_id = ? AND user_id = ?", actor.OrgID, actor.UserID).
 		Order("updated_at DESC").
+		Limit(cleanLimit).
+		Offset(offset).
 		Find(&rows).Error
 	if err != nil {
 		return nil, err
@@ -28,7 +41,14 @@ func (s *Service) ListSessions(ctx context.Context, actor *auth.Actor) ([]Sessio
 			UpdatedAt: r.UpdatedAt,
 		})
 	}
-	return out, nil
+	return &ListSessionsResponse{
+		Sessions: out,
+		Meta: PaginationMeta{
+			Page:  cleanPage,
+			Limit: cleanLimit,
+			Total: total,
+		},
+	}, nil
 }
 
 func (s *Service) GetSessionMessages(ctx context.Context, actor *auth.Actor, sessionID uuid.UUID) (*SessionMessagesResponse, error) {

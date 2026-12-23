@@ -86,8 +86,8 @@ func (s *Service) RegisterOrg(ctx context.Context, in RegisterOrgInput) (*AuthRe
 	if !httpx.IsValidEmail(email) {
 		fields["email"] = "Format email tidak valid"
 	}
-	if len(password) < 8 || len([]byte(password)) > 72 {
-		fields["password"] = "Password wajib 8-72 karakter"
+	if pwMsg := httpx.ValidatePasswordStrength(password); pwMsg != "" {
+		fields["password"] = pwMsg
 	}
 	if len(fields) > 0 {
 		return nil, httpx.NewValidationFault(fields)
@@ -176,6 +176,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*AuthResponse, erro
 	var org Organization
 	if err := s.db.WithContext(ctx).Where("slug = ?", orgSlug).First(&org).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
+			ConsumeDummyPasswordCheck(password)
 			return nil, ErrInvalidCredentials
 		}
 		return nil, err
@@ -190,17 +191,14 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*AuthResponse, erro
 		First(&user).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
+			ConsumeDummyPasswordCheck(password)
 			return nil, ErrInvalidCredentials
 		}
 		return nil, err
 	}
 
-	if !CheckPassword(password, user.PasswordHash) {
+	if !CheckPassword(password, user.PasswordHash) || !user.IsActive {
 		return nil, ErrInvalidCredentials
-	}
-
-	if !user.IsActive {
-		return nil, ErrAccountInactive
 	}
 
 	token, err := s.jwtMgr.GenerateToken(user.ID, org.ID, user.Role)

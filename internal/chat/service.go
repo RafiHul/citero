@@ -28,7 +28,7 @@ type ChunkRepository interface {
 
 type ChatService interface {
 	Ask(ctx context.Context, actor *auth.Actor, in AskRequest) (*AskResponse, error)
-	ListSessions(ctx context.Context, actor *auth.Actor) ([]SessionSummaryDTO, error)
+	ListSessions(ctx context.Context, actor *auth.Actor, page, limit int) (*ListSessionsResponse, error)
 	GetSessionMessages(ctx context.Context, actor *auth.Actor, sessionID uuid.UUID) (*SessionMessagesResponse, error)
 	GetChunkDetail(ctx context.Context, actor *auth.Actor, chunkID uuid.UUID) (*ChunkDetailDTO, error)
 }

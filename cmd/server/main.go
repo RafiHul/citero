@@ -18,6 +18,7 @@ import (
 	"citero-api/internal/document"
 	"citero-api/internal/httpx"
 	"citero-api/internal/organization"
+	"citero-api/internal/ratelimit"
 	"citero-api/internal/settings"
 	"citero-api/internal/storage"
 
@@ -37,6 +38,16 @@ func main() {
 	defer func() {
 		if err := database.Close(db); err != nil {
 			log.Printf("gagal menutup koneksi database: %v", err)
+		}
+	}()
+
+	rateStore, err := ratelimit.NewRedisStore(context.Background(), cfg.RedisURL)
+	if err != nil {
+		log.Fatalf("gagal terhubung ke Redis: %v", err)
+	}
+	defer func() {
+		if err := rateStore.Close(); err != nil {
+			log.Printf("gagal menutup koneksi Redis: %v", err)
 		}
 	}()
 
@@ -70,13 +81,20 @@ func main() {
 		ai = aiclient.NewHTTPClient(cfg.AIServiceURL, cfg.InternalAPIKey)
 	}
 
+	loginLockout := ratelimit.NewLoginLockout(
+		rateStore,
+		cfg.RLLoginMaxFailures,
+		time.Duration(cfg.RLLoginLockoutMin)*time.Minute,
+	)
+
 	authSvc := auth.NewService(db, jwtMgr)
-	authHandler := auth.NewHandler(authSvc)
+	authHandler := auth.NewHandler(authSvc).WithLoginGuard(loginLockout)
 
 	orgSvc := organization.NewService(db)
 	orgHandler := organization.NewHandler(orgSvc)
 
-	settingsSvc := settings.NewService(db, cipher)
+	urlPolicy := settings.DefaultURLPolicy(cfg.AppEnv, cfg.AllowPrivateLLMURLs)
+	settingsSvc := settings.NewService(db, cipher, urlPolicy)
 	settingsHandler := settings.NewHandler(settingsSvc)
 
 	docSvc := document.NewService(db, s3Store, ai, cfg.MaxUploadMB)
@@ -91,7 +109,16 @@ func main() {
 	}
 
 	r := gin.New()
-	r.Use(gin.Logger(), gin.Recovery(), httpx.CORSMiddleware(cfg.CORSAllowedOrigins))
+	if err := r.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		log.Fatalf("konfigurasi TRUSTED_PROXIES tidak valid: %v", err)
+	}
+	r.Use(
+		gin.Logger(),
+		gin.Recovery(),
+		httpx.SecurityHeadersMiddleware(),
+		httpx.CORSMiddleware(cfg.CORSAllowedOrigins),
+		httpx.LimitJSONBodySize(cfg.MaxJSONBodyBytes),
+	)
 
 	r.NoRoute(func(c *gin.Context) {
 		httpx.NotFound(c, "Endpoint tidak ditemukan")
@@ -105,25 +132,58 @@ func main() {
 			httpx.Error(c, http.StatusServiceUnavailable, httpx.CodeInternalError, "Database tidak dapat dijangkau", nil)
 			return
 		}
+		if err := rateStore.Ping(ctx); err != nil {
+			httpx.Error(c, http.StatusServiceUnavailable, httpx.CodeInternalError, "Redis tidak dapat dijangkau", nil)
+			return
+		}
 
 		c.JSON(http.StatusOK, gin.H{
 			"status":   "ok",
 			"database": "connected",
-			"env":      cfg.AppEnv,
+			"redis":    "connected",
 		})
 	})
 
+	authIPLimiter := ratelimit.ByIP(
+		rateStore,
+		"auth_public",
+		cfg.RLAuthIPPerMin,
+		time.Minute,
+		"Terlalu banyak permintaan autentikasi dari alamat IP Anda. Silakan tunggu sebentar.",
+	)
+	chatUserLimiter := ratelimit.ByActorUser(
+		rateStore,
+		"chat_ask",
+		cfg.RLChatUserPerMin,
+		time.Minute,
+		"Batas pertanyaan per menit tercapai. Silakan tunggu beberapa detik.",
+	)
+	uploadOrgLimiter := ratelimit.ByActorOrg(
+		rateStore,
+		"doc_upload",
+		cfg.RLUploadOrgPerMin,
+		time.Minute,
+		"Batas unggah dokumen per menit untuk organisasi Anda tercapai.",
+	)
+	embedDailyOrgQuota := ratelimit.ByActorOrg(
+		rateStore,
+		"embed_daily",
+		cfg.RLEmbedOrgPerDay,
+		24*time.Hour,
+		"Kuota pemrosesan AI harian organisasi Anda telah habis.",
+	)
+
 	v1 := r.Group("/api/v1")
 	{
-		v1.POST("/auth/register-org", authHandler.RegisterOrg)
-		v1.POST("/auth/login", authHandler.Login)
+		v1.POST("/auth/register-org", authIPLimiter, authHandler.RegisterOrg)
+		v1.POST("/auth/login", authIPLimiter, authHandler.Login)
 
 		protected := v1.Group("")
 		protected.Use(auth.RequireAuth(jwtMgr, authSvc))
 		{
 			protected.GET("/me", authHandler.Me)
 
-			protected.POST("/chat/ask", chatHandler.Ask)
+			protected.POST("/chat/ask", chatUserLimiter, embedDailyOrgQuota, chatHandler.Ask)
 			protected.GET("/chat/sessions", chatHandler.ListSessions)
 			protected.GET("/chat/sessions/:id/messages", chatHandler.GetSessionMessages)
 			protected.GET("/chunks/:id", chatHandler.GetChunk)
@@ -142,7 +202,7 @@ func main() {
 				admin.PUT("/settings/llm", settingsHandler.PutLLM)
 
 				admin.GET("/documents", docHandler.ListDocuments)
-				admin.POST("/documents", docHandler.UploadDocument)
+				admin.POST("/documents", uploadOrgLimiter, embedDailyOrgQuota, docHandler.UploadDocument)
 				admin.PATCH("/documents/:id", docHandler.UpdateDocument)
 				admin.DELETE("/documents/:id", docHandler.DeleteDocument)
 			}
@@ -153,6 +213,10 @@ func main() {
 		Addr:              ":" + cfg.Port,
 		Handler:           r,
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      90 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    1 << 20,
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

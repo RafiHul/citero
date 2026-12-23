@@ -75,6 +75,26 @@ func TestDefenseInDepthCitationVerification(t *testing.T) {
 	if grounded2 || len(citations2) != 0 || ans2 != SafeFallbackMessage {
 		t.Fatalf("expected safe fallback when all citations are hallucinated, got grounded=%v citations=%d ans=%q", grounded2, len(citations2), ans2)
 	}
+
+	// 3. Verifikasi Quote Anti-Halusinasi: jika chunk_id valid TAPI teks quote dikarang LLM -> quote wajib diganti teks asli chunk!
+	fabricatedQuote := "Pasien mendapatkan refund penuh 100% tanpa potongan apa pun."
+	_, citations3, grounded3 := verifyAndEnrichAnswer(&aiclient.AskOutput{
+		IsGrounded: true,
+		Answer:     "Refund H-1 adalah 50%.",
+		Citations: []aiclient.AskCitation{
+			{ChunkID: chunkID1.String(), Quote: fabricatedQuote},
+		},
+	}, retrieved)
+
+	if !grounded3 || len(citations3) != 1 {
+		t.Fatalf("expected grounded=true with 1 citation, got grounded=%v len=%d", grounded3, len(citations3))
+	}
+	if citations3[0].Quote == fabricatedQuote {
+		t.Fatal("SECURITY FAILURE: fabricated LLM quote was not replaced with authentic chunk text!")
+	}
+	if citations3[0].Quote != "Pembatalan H-1 mendapatkan refund 50%." {
+		t.Fatalf("expected authentic chunk excerpt, got %q", citations3[0].Quote)
+	}
 }
 
 type fakeActorLoader struct {
@@ -168,8 +188,11 @@ func (f *fakeChatService) Ask(_ context.Context, actor *auth.Actor, in AskReques
 	}, nil
 }
 
-func (f *fakeChatService) ListSessions(_ context.Context, _ *auth.Actor) ([]SessionSummaryDTO, error) {
-	return []SessionSummaryDTO{}, nil
+func (f *fakeChatService) ListSessions(_ context.Context, _ *auth.Actor, page, limit int) (*ListSessionsResponse, error) {
+	return &ListSessionsResponse{
+		Sessions: []SessionSummaryDTO{},
+		Meta:     PaginationMeta{Page: page, Limit: limit, Total: 0},
+	}, nil
 }
 
 func (f *fakeChatService) GetSessionMessages(_ context.Context, _ *auth.Actor, _ uuid.UUID) (*SessionMessagesResponse, error) {

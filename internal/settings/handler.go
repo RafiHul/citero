@@ -42,8 +42,7 @@ func (h *Handler) PutLLM(c *gin.Context) {
 	}
 
 	var req UpsertLLMSettingsInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.BadRequest(c, "Format JSON tidak valid", nil)
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 

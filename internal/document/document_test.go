@@ -33,21 +33,26 @@ func (f *fakeActorLoader) LoadActiveActor(_ context.Context, userID, orgID uuid.
 }
 
 type fakeS3Storage struct {
-	mu      sync.Mutex
-	objects map[string][]byte
+	mu           sync.Mutex
+	objects      map[string][]byte
+	contentTypes map[string]string
 }
 
 func newFakeS3Storage() *fakeS3Storage {
-	return &fakeS3Storage{objects: make(map[string][]byte)}
+	return &fakeS3Storage{
+		objects:      make(map[string][]byte),
+		contentTypes: make(map[string]string),
+	}
 }
 
-func (s *fakeS3Storage) Upload(_ context.Context, key string, _ string, body io.Reader, _ int64) error {
+func (s *fakeS3Storage) Upload(_ context.Context, key string, contentType string, body io.Reader, _ int64) error {
 	b, err := io.ReadAll(body)
 	if err != nil {
 		return err
 	}
 	s.mu.Lock()
 	s.objects[key] = b
+	s.contentTypes[key] = contentType
 	s.mu.Unlock()
 	return nil
 }
@@ -238,7 +243,18 @@ func TestDocumentUploadValidationS3LifecycleAndMultiTenant(t *testing.T) {
 		t.Fatalf("expected 422 when division_only lacks division_id, got %d", rec.Code)
 	}
 
-	// 4. Upload valid -> 201 Created, indexing_status = processing, tersimpan di S3 dengan prefix orgA
+	// 3b. Spoofed file: ekstensi .pdf tetapi isinya bukan PDF (%PDF-) -> wajib ditolak 422
+	spoofPDFBody, spoofPDFCT := buildMultipart("palsu.pdf", "<html><script>alert(1)</script></html>", "SOP Palsu", "v1.0", AccessAllStaff, "", StatusPublished)
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/documents", spoofPDFBody)
+	req.Header.Set("Content-Type", spoofPDFCT)
+	req.Header.Set("Authorization", "Bearer "+tokenAdminA)
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("expected 422 for spoofed PDF content without %%PDF- magic header, got %d", rec.Code)
+	}
+
+	// 4. Upload valid -> 201 Created, indexing_status = processing, tersimpan di S3 dengan prefix orgA & server-determined Content-Type
 	okBody, okCT := buildMultipart("sop_refund.md", "# Refund\n50% untuk H-1", "SOP Refund", "v2.0", AccessAllStaff, "", StatusPublished)
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/documents", okBody)
 	req.Header.Set("Content-Type", okCT)
@@ -260,6 +276,9 @@ func TestDocumentUploadValidationS3LifecycleAndMultiTenant(t *testing.T) {
 	expectedS3Key := "orgs/" + orgA.String() + "/docs/" + uploaded.Document.ID.String() + ".md"
 	if _, exists := s3Mock.objects[expectedS3Key]; !exists {
 		t.Fatalf("expected S3 object at %q", expectedS3Key)
+	}
+	if s3Mock.contentTypes[expectedS3Key] != "text/markdown; charset=utf-8" {
+		t.Fatalf("expected server-determined Content-Type 'text/markdown; charset=utf-8', got %q", s3Mock.contentTypes[expectedS3Key])
 	}
 
 	// 5. Admin B mencoba menghapus dokumen milik Org A -> 404 NOT_FOUND, objek S3 Org A tetap aman

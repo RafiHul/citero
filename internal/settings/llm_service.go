@@ -25,7 +25,7 @@ func (s *Service) GetLLMSettings(ctx context.Context, orgID uuid.UUID) (*LLMSett
 }
 
 func (s *Service) UpsertLLMSettings(ctx context.Context, actor *auth.Actor, in UpsertLLMSettingsInput) (*LLMSettingsResponse, error) {
-	clean, err := validateUpsertInput(in)
+	clean, err := validateUpsertInput(ctx, in, s.urlPolicy)
 	if err != nil {
 		return nil, err
 	}
@@ -60,6 +60,11 @@ func (s *Service) GetDecryptedLLMConfig(ctx context.Context, orgID uuid.UUID) (*
 	}
 	if row == nil {
 		return nil, ErrLLMNotConfigured
+	}
+
+	// Time-of-use SSRF re-validation (mencegah DNS rebinding setelah penyimpanan awal)
+	if msg := validateSafeLLMBaseURL(ctx, row.BaseURL, s.urlPolicy); msg != "" {
+		return nil, ErrUnsafeLLMBaseURL
 	}
 
 	return toDecryptedConfig(s.cipher, *row)

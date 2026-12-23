@@ -205,10 +205,7 @@ func verifyAndEnrichAnswer(aiOut *aiclient.AskOutput, retrieved []RetrievedChunk
 		}
 		seen[parsedID] = struct{}{}
 
-		quote := strings.TrimSpace(c.Quote)
-		if quote == "" {
-			quote = truncateRunes(src.Content, 160)
-		}
+		quote := resolveVerifiedQuote(c.Quote, src.Content)
 
 		validCitations = append(validCitations, CitationDTO{
 			ChunkID:       src.ChunkID,
@@ -317,4 +314,52 @@ func truncateRunes(s string, max int) string {
 		return string(runes)
 	}
 	return strings.TrimSpace(string(runes[:max])) + "..."
+}
+
+// resolveVerifiedQuote memastikan kutipan yang dikembalikan LLM benar-benar berasal dari teks asli chunk
+// (setelah normalisasi whitespace & tanda kutip). Jika LLM mengarang kutipan, diganti otomatis dengan cuplikan asli chunk.
+func resolveVerifiedQuote(llmQuote string, chunkContent string) string {
+	normContent := normalizeSpaces(chunkContent)
+	if normContent == "" {
+		return ""
+	}
+
+	cleaned := strings.TrimSpace(llmQuote)
+	cleaned = strings.Trim(cleaned, "\"'`“”‘’")
+	cleaned = strings.TrimPrefix(cleaned, "...")
+	cleaned = strings.TrimSuffix(cleaned, "...")
+	cleaned = strings.TrimPrefix(cleaned, "…")
+	cleaned = strings.TrimSuffix(cleaned, "…")
+	normQuote := normalizeSpaces(cleaned)
+
+	if len([]rune(normQuote)) >= 8 {
+		if strings.Contains(normContent, normQuote) {
+			return truncateRunes(normQuote, 280)
+		}
+		if exactSlice, ok := findCaseInsensitiveSubstring(normContent, normQuote); ok {
+			return truncateRunes(exactSlice, 280)
+		}
+	}
+
+	return truncateRunes(normContent, 160)
+}
+
+func normalizeSpaces(s string) string {
+	return strings.Join(strings.Fields(s), " ")
+}
+
+func findCaseInsensitiveSubstring(haystack, needle string) (string, bool) {
+	hRunes := []rune(haystack)
+	nRunes := []rune(needle)
+	if len(nRunes) == 0 || len(nRunes) > len(hRunes) {
+		return "", false
+	}
+
+	limit := len(hRunes) - len(nRunes)
+	for i := 0; i <= limit; i++ {
+		if strings.EqualFold(string(hRunes[i:i+len(nRunes)]), needle) {
+			return string(hRunes[i : i+len(nRunes)]), true
+		}
+	}
+	return "", false
 }

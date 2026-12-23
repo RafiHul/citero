@@ -39,8 +39,8 @@ func validateCreateUserInput(in CreateUserInput) (*cleanCreateUser, error) {
 	if !httpx.IsValidEmail(email) {
 		fields["email"] = "Format email tidak valid"
 	}
-	if len(password) < 8 || len([]byte(password)) > 72 {
-		fields["password"] = "Password wajib 8-72 karakter"
+	if pwMsg := httpx.ValidatePasswordStrength(password); pwMsg != "" {
+		fields["password"] = pwMsg
 	}
 	if !auth.IsValidRole(role) {
 		fields["role"] = "Peran harus 'admin' atau 'staff'"
