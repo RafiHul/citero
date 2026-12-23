@@ -46,7 +46,6 @@ type Config struct {
 }
 
 func Load() (*Config, error) {
-	// Abaikan error jika file .env tidak ada (misal di production menggunakan OS env)
 	_ = godotenv.Load()
 
 	rawEncKey := strings.TrimSpace(os.Getenv("APP_ENCRYPTION_KEY"))
@@ -56,7 +55,7 @@ func Load() (*Config, error) {
 		Port:                   getEnv("PORT", "8080"),
 		CORSAllowedOrigins:     parseCSV(getEnv("CORS_ALLOWED_ORIGINS", "http://localhost:5173")),
 		TrustedProxies:         parseCSV(os.Getenv("TRUSTED_PROXIES")),
-		MaxJSONBodyBytes:       1 << 20, // 1 MB
+		MaxJSONBodyBytes:       1 << 20,
 		DatabaseURL:            strings.TrimSpace(os.Getenv("DATABASE_URL")),
 		RedisURL:               getEnv("REDIS_URL", "redis://localhost:6379/0"),
 		RLAuthIPPerMin:         10,

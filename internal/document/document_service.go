@@ -101,7 +101,6 @@ func (s *Service) UploadDocument(ctx context.Context, actor *auth.Actor, in Uplo
 	}
 
 	if err := s.db.WithContext(ctx).Create(&doc).Error; err != nil {
-		// Cleanup S3 best-effort jika penyimpanan DB gagal
 		if delErr := s.storage.Delete(context.Background(), s3Key); delErr != nil {
 			log.Printf("gagal rollback objek S3 %s: %v", s3Key, delErr)
 		}

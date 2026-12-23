@@ -2,7 +2,6 @@ package crypto
 
 import "strings"
 
-// MaskAPIKey menyamarkan API key agar aman ditampilkan di UI/response API (contoh: "sk-or-••••1234").
 func MaskAPIKey(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {

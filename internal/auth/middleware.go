@@ -12,7 +12,6 @@ import (
 
 const actorContextKey = "citero.auth.actor"
 
-// Actor merepresentasikan identitas pengguna yang sudah diverifikasi fresh dari PostgreSQL.
 type Actor struct {
 	UserID      uuid.UUID
 	OrgID       uuid.UUID
@@ -24,12 +23,10 @@ type Actor struct {
 	DivisionIDs []uuid.UUID
 }
 
-// ActorLoader memuat data user aktif beserta divisinya langsung dari database.
 type ActorLoader interface {
 	LoadActiveActor(ctx context.Context, userID, orgID uuid.UUID) (*Actor, error)
 }
 
-// RequireAuth memvalidasi Bearer JWT dan memuat status aktif + peran + daftar divisi fresh dari DB.
 func RequireAuth(jwtMgr *JWTManager, loader ActorLoader) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authHeader := strings.TrimSpace(c.GetHeader("Authorization"))
@@ -68,7 +65,6 @@ func RequireAuth(jwtMgr *JWTManager, loader ActorLoader) gin.HandlerFunc {
 	}
 }
 
-// RequireAdmin memastikan pengguna yang login memiliki peran 'admin' (fresh dari DB).
 func RequireAdmin() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		actor, ok := GetActor(c)
@@ -84,7 +80,6 @@ func RequireAdmin() gin.HandlerFunc {
 	}
 }
 
-// GetActor mengambil Actor yang telah disimpan oleh middleware RequireAuth.
 func GetActor(c *gin.Context) (*Actor, bool) {
 	val, exists := c.Get(actorContextKey)
 	if !exists {

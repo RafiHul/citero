@@ -13,7 +13,6 @@ type ObjectStorage interface {
 	Delete(ctx context.Context, key string) error
 }
 
-// BuildDocumentKey menghasilkan S3 object key yang terisolasi per organisasi.
 func BuildDocumentKey(orgID, docID uuid.UUID, fileExt string) string {
 	return fmt.Sprintf("orgs/%s/docs/%s.%s", orgID.String(), docID.String(), fileExt)
 }

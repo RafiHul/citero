@@ -142,7 +142,6 @@ func validateUploadInput(in UploadDocumentInput, maxUploadBytes int64) (*cleanUp
 		return nil, httpx.NewValidationFault(fields)
 	}
 
-	// Content-Type ke S3 selalu ditentukan oleh server berdasarkan tipe yang sudah diverifikasi (tidak mempercayai header klien).
 	contentType := defaultMimeType(fileType)
 
 	return &cleanUploadDoc{
@@ -305,7 +304,6 @@ func defaultMimeType(fileType string) string {
 	}
 }
 
-// validateFileContentSignature memeriksa magic bytes / encoding isi file agar cocok dengan ekstensinya.
 func validateFileContentSignature(fileType string, data []byte) string {
 	switch fileType {
 	case "pdf":
@@ -313,7 +311,6 @@ func validateFileContentSignature(fileType string, data []byte) string {
 			return "Isi file tidak valid: bukan dokumen PDF yang sah"
 		}
 	case "docx":
-		// DOCX adalah arsip OpenXML berbasis ZIP ("PK\x03\x04")
 		if len(data) < 4 || !bytes.HasPrefix(data, []byte{'P', 'K', 0x03, 0x04}) {
 			return "Isi file tidak valid: bukan dokumen DOCX yang sah"
 		}

@@ -29,13 +29,11 @@ func TestAESGCMRoundTripAndSecurity(t *testing.T) {
 		t.Fatalf("expected v1: version prefix on ciphertext, got %q", enc1)
 	}
 
-	// Legacy ciphertext tanpa prefix "v1:" tetap bisa didekripsi (backward compatibility)
 	legacyRaw := strings.TrimPrefix(enc1, "v1:")
 	if decLegacy, err := c.Decrypt(legacyRaw); err != nil || decLegacy != secret {
 		t.Fatalf("expected legacy unprefixed ciphertext to decrypt cleanly, got %q err=%v", decLegacy, err)
 	}
 
-	// Unknown version prefix wajib ditolak dengan ErrUnsupportedKeyVersion
 	if _, err := c.Decrypt("v99:" + legacyRaw); err != ErrUnsupportedKeyVersion {
 		t.Fatalf("expected ErrUnsupportedKeyVersion, got %v", err)
 	}
@@ -48,13 +46,11 @@ func TestAESGCMRoundTripAndSecurity(t *testing.T) {
 		t.Fatalf("expected %q, got %q", secret, dec)
 	}
 
-	// Wrong key must fail
 	otherCipher, _ := NewCipher([]byte("fedcba9876543210fedcba9876543210"))
 	if _, err := otherCipher.Decrypt(enc1); err == nil {
 		t.Fatal("expected decryption with wrong key to fail")
 	}
 
-	// Tampered ciphertext must fail
 	tampered := enc1[:len(enc1)-4] + "AAAA"
 	if tampered != enc1 {
 		if _, err := c.Decrypt(tampered); err == nil {

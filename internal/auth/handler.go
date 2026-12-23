@@ -11,7 +11,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// LoginGuard mengabstraksi mekanisme lockout percobaan login gagal (misal berbasis Redis).
 type LoginGuard interface {
 	Check(ctx context.Context, ip, orgSlug, email string) (locked bool, retryAfterSec int, err error)
 	RecordFailure(ctx context.Context, ip, orgSlug, email string) error

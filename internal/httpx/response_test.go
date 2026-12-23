@@ -46,7 +46,7 @@ func TestErrorEnvelopeFormat(t *testing.T) {
 func TestLimitJSONBodySizeRejectsOversizedPayload(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	r.Use(LimitJSONBodySize(256)) // 256 bytes limit
+	r.Use(LimitJSONBodySize(256))
 	r.POST("/echo", func(c *gin.Context) {
 		var payload map[string]string
 		if !BindJSON(c, &payload) {

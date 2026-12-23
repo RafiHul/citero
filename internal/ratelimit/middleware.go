@@ -13,7 +13,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// ByIP membatasi laju request berdasarkan IP klien (misal untuk login dan register-org).
 func ByIP(store Store, scope string, limit int64, window time.Duration, message string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ip := c.ClientIP()
@@ -25,7 +24,6 @@ func ByIP(store Store, scope string, limit int64, window time.Duration, message 
 	}
 }
 
-// ByActorUser membatasi laju request berdasarkan user_id yang sedang login (misal untuk chat/ask).
 func ByActorUser(store Store, scope string, limit int64, window time.Duration, message string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		actor, ok := auth.GetActor(c)
@@ -38,7 +36,6 @@ func ByActorUser(store Store, scope string, limit int64, window time.Duration, m
 	}
 }
 
-// ByActorOrg membatasi laju request atau kuota harian berdasarkan organization_id (misal upload & kuota embedding harian).
 func ByActorOrg(store Store, scope string, limit int64, window time.Duration, message string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		actor, ok := auth.GetActor(c)

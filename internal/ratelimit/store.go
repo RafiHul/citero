@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-// Store mendefinisikan operasi atomik untuk rate limiting dan pencatatan kegagalan login.
 type Store interface {
 	Allow(ctx context.Context, key string, limit int64, window time.Duration) (allowed bool, retryAfter time.Duration, err error)
 	RecordFailure(ctx context.Context, key string, window time.Duration) (count int64, ttl time.Duration, err error)
@@ -21,7 +20,6 @@ type memEntry struct {
 	expiresAt time.Time
 }
 
-// MemoryStore adalah implementasi Store di memori untuk pengujian unit deterministik tanpa koneksi jaringan.
 type MemoryStore struct {
 	mu      sync.Mutex
 	entries map[string]memEntry

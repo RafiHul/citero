@@ -7,7 +7,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// IsUniqueViolation mendeteksi pelanggaran constraint UNIQUE di PostgreSQL (SQLSTATE 23505).
 func IsUniqueViolation(err error) bool {
 	if err == nil {
 		return false

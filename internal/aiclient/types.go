@@ -9,8 +9,6 @@ const EmbeddingDimensions = 1536
 
 var ErrServiceUnavailable = errors.New("layanan AI tidak dapat dijangkau atau gagal merespons")
 
-// IngestValidationError merepresentasikan kegagalan ekstraksi dokumen dari Mastra (HTTP 422),
-// misalnya PDF hasil scan tanpa lapisan teks.
 type IngestValidationError struct {
 	Message string
 }

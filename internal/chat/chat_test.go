@@ -35,7 +35,6 @@ func TestDefenseInDepthCitationVerification(t *testing.T) {
 		},
 	}
 
-	// 1. Sitasi valid + sitasi halusinasi (fiktif) -> fiktif wajib dibuang, metadata diambil dari DB
 	hallucinatedID := uuid.New()
 	ans, citations, grounded := verifyAndEnrichAnswer(&aiclient.AskOutput{
 		IsGrounded: true,
@@ -63,7 +62,6 @@ func TestDefenseInDepthCitationVerification(t *testing.T) {
 		t.Fatalf("unexpected answer: %q", ans)
 	}
 
-	// 2. Enforce Citation Gate: LLM mengklaim is_grounded=true tapi SEMUA chunk_id fiktif -> wajib turun ke SafeFallbackMessage!
 	ans2, citations2, grounded2 := verifyAndEnrichAnswer(&aiclient.AskOutput{
 		IsGrounded: true,
 		Answer:     "Jawaban tanpa sitasi sah",
@@ -76,7 +74,6 @@ func TestDefenseInDepthCitationVerification(t *testing.T) {
 		t.Fatalf("expected safe fallback when all citations are hallucinated, got grounded=%v citations=%d ans=%q", grounded2, len(citations2), ans2)
 	}
 
-	// 3. Verifikasi Quote Anti-Halusinasi: jika chunk_id valid TAPI teks quote dikarang LLM -> quote wajib diganti teks asli chunk!
 	fabricatedQuote := "Pasien mendapatkan refund penuh 100% tanpa potongan apa pun."
 	_, citations3, grounded3 := verifyAndEnrichAnswer(&aiclient.AskOutput{
 		IsGrounded: true,
@@ -129,7 +126,6 @@ func (f *fakeChatService) Ask(_ context.Context, actor *auth.Actor, in AskReques
 		return nil, settings.ErrLLMNotConfigured
 	}
 
-	// Simulasi pre-retrieval RBAC filter
 	var authorized []RetrievedChunk
 	for id, ch := range f.allowedChunks {
 		if ch.orgID != actor.OrgID {
@@ -153,7 +149,6 @@ func (f *fakeChatService) Ask(_ context.Context, actor *auth.Actor, in AskReques
 		})
 	}
 
-	// Short-circuit jika 0 chunks lolos RBAC -> jangan panggil LLM!
 	if len(authorized) == 0 || question == "Bagaimana cuaca hari ini?" {
 		return &AskResponse{
 			SessionID: uuid.New(),
@@ -297,7 +292,6 @@ func TestChatHandlerZeroLeakageAndLLMNotConfigured(t *testing.T) {
 	tokenAdminA, _ := jwtMgr.GenerateToken(adminA, orgA, auth.RoleAdmin)
 	tokenStaffOrgB, _ := jwtMgr.GenerateToken(staffOrgB, orgB, auth.RoleStaff)
 
-	// 1. Organisasi belum mengatur LLM -> 422 LLM_NOT_CONFIGURED
 	askBody, _ := json.Marshal(AskRequest{Question: "Berapa bonus manajer?"})
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/chat/ask", bytes.NewReader(askBody))
 	req.Header.Set("Authorization", "Bearer "+tokenStaffCS)
@@ -312,10 +306,8 @@ func TestChatHandlerZeroLeakageAndLLMNotConfigured(t *testing.T) {
 		t.Fatalf("expected code %s, got %s", httpx.CodeLLMNotConfigured, errEnv.Error.Code)
 	}
 
-	// Aktifkan LLM untuk Org A
 	svc.llmConfigured[orgA] = true
 
-	// 2. Staff CS bertanya soal dokumen Manager Only -> Short-circuit Safe Fallback (0 kebocoran & LLM tidak dipanggil!)
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/chat/ask", bytes.NewReader(askBody))
 	req.Header.Set("Authorization", "Bearer "+tokenStaffCS)
 	rec = httptest.NewRecorder()
@@ -332,7 +324,6 @@ func TestChatHandlerZeroLeakageAndLLMNotConfigured(t *testing.T) {
 		t.Fatalf("expected LLM not to be called on 0 authorized chunks, called %d times", svc.askCalledCount)
 	}
 
-	// 3. Staff CS mencoba mengakses langsung GET /api/v1/chunks/:id milik Manager Only & Divisi HR -> 404 NOT_FOUND
 	for _, restrictedID := range []uuid.UUID{managerChunkID, hrChunkID} {
 		req = httptest.NewRequest(http.MethodGet, "/api/v1/chunks/"+restrictedID.String(), nil)
 		req.Header.Set("Authorization", "Bearer "+tokenStaffCS)
@@ -343,7 +334,6 @@ func TestChatHandlerZeroLeakageAndLLMNotConfigured(t *testing.T) {
 		}
 	}
 
-	// 4. User dari Org B mencoba mengakses chunk milik Org A -> 404 NOT_FOUND
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/chunks/"+managerChunkID.String(), nil)
 	req.Header.Set("Authorization", "Bearer "+tokenStaffOrgB)
 	rec = httptest.NewRecorder()
@@ -352,7 +342,6 @@ func TestChatHandlerZeroLeakageAndLLMNotConfigured(t *testing.T) {
 		t.Fatalf("expected 404 for cross-org chunk access, got %d", rec.Code)
 	}
 
-	// 5. Admin Org A berhak mendapatkan jawaban & melihat chunk Manager Only -> 200 OK
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/chunks/"+managerChunkID.String(), nil)
 	req.Header.Set("Authorization", "Bearer "+tokenAdminA)
 	rec = httptest.NewRecorder()

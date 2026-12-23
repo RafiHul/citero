@@ -109,7 +109,6 @@ func TestRegisterAndLoginHandlers(t *testing.T) {
 	svc := newFakeAuthService()
 	r := setupTestRouter(jwtMgr, svc)
 
-	// 1. Register Org 201
 	body, _ := json.Marshal(RegisterOrgInput{
 		OrganizationName: "Klinik Sehat",
 		OrganizationSlug: "klinik-sehat",
@@ -123,7 +122,6 @@ func TestRegisterAndLoginHandlers(t *testing.T) {
 		t.Fatalf("expected 201, got %d (%s)", rec.Code, rec.Body.String())
 	}
 
-	// 2. Duplicate slug -> 409 CONFLICT
 	dupBody, _ := json.Marshal(RegisterOrgInput{
 		OrganizationName: "Klinik Lain",
 		OrganizationSlug: "taken-slug",
@@ -137,7 +135,6 @@ func TestRegisterAndLoginHandlers(t *testing.T) {
 		t.Fatalf("expected 409, got %d", rec.Code)
 	}
 
-	// 3. Inactive login -> respons disamakan 401 UNAUTHORIZED (anti user enumeration)
 	inactiveBody, _ := json.Marshal(LoginInput{
 		OrganizationSlug: "klinik-sehat",
 		Email:            "inactive@example.com",
@@ -187,7 +184,6 @@ func TestLoginLockoutBlocksRepeatedFailures(t *testing.T) {
 		Password:         "wrong",
 	})
 
-	// 2 kali salah password -> 401
 	for i := 0; i < 2; i++ {
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(wrongBody)))
@@ -196,7 +192,6 @@ func TestLoginLockoutBlocksRepeatedFailures(t *testing.T) {
 		}
 	}
 
-	// Percobaan ke-3 (meski password benar!) wajib ditolak 429 selama masa lockout
 	rightBody, _ := json.Marshal(LoginInput{
 		OrganizationSlug: "klinik-sehat",
 		Email:            "budi@klinik.id",
@@ -220,14 +215,12 @@ func TestRequireAuthAndRequireAdminMiddleware(t *testing.T) {
 	userID := uuid.New()
 	orgID := uuid.New()
 
-	// Missing Authorization header -> 401
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/me", nil))
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("expected 401 without token, got %d", rec.Code)
 	}
 
-	// Staff token accessing /me -> 200, accessing /admin-test/ping -> 403 FORBIDDEN
 	staffToken, _ := jwtMgr.GenerateToken(userID, orgID, RoleStaff)
 	svc.actor = &Actor{
 		UserID:    userID,
@@ -261,7 +254,6 @@ func TestRequireAuthAndRequireAdminMiddleware(t *testing.T) {
 		t.Fatalf("expected FORBIDDEN code, got %s", errEnv.Error.Code)
 	}
 
-	// Deactivated user with still-unexpired JWT -> immediately rejected 401!
 	svc.actor.IsActive = false
 	reqDeactivated := httptest.NewRequest(http.MethodGet, "/api/v1/me", nil)
 	reqDeactivated.Header.Set("Authorization", "Bearer "+staffToken)

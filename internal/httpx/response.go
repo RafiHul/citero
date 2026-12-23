@@ -97,11 +97,9 @@ func InternalError(c *gin.Context, message string) {
 	Error(c, http.StatusInternalServerError, CodeInternalError, message, nil)
 }
 
-// LimitJSONBodySize membatasi ukuran body request non-multipart (default 1 MB)
-// untuk mencegah serangan memory exhaustion sebelum/selama proses autentikasi.
 func LimitJSONBodySize(maxBytes int64) gin.HandlerFunc {
 	if maxBytes <= 0 {
-		maxBytes = 1 << 20 // 1 MB
+		maxBytes = 1 << 20
 	}
 	return func(c *gin.Context) {
 		if c.Request.Body != nil {
@@ -114,7 +112,6 @@ func LimitJSONBodySize(maxBytes int64) gin.HandlerFunc {
 	}
 }
 
-// BindJSON men-decode body JSON sekaligus mendeteksi pelanggaran MaxBytesReader (HTTP 413).
 func BindJSON(c *gin.Context, dst any) bool {
 	if err := c.ShouldBindJSON(dst); err != nil {
 		var maxBytesErr *http.MaxBytesError

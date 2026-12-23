@@ -9,8 +9,6 @@ import (
 	"unicode"
 )
 
-// MockClient menyediakan implementasi deterministik saat AI_MOCK_MODE=true
-// agar seluruh alur upload dokumen, pgvector similarity, dan chat dapat diuji sebelum citero-ai dijalankan.
 type MockClient struct{}
 
 func NewMockClient() *MockClient {
@@ -57,8 +55,6 @@ func (m *MockClient) Ingest(_ context.Context, fileName string, fileType string,
 	return chunks, nil
 }
 
-// Embed menghasilkan vektor 1536 dimensi ternormalisasi berbasis bag-of-words FNV hash,
-// sehingga teks dengan kata kunci yang sama memiliki cosine similarity tinggi di pgvector.
 func (m *MockClient) Embed(_ context.Context, text string) ([]float32, error) {
 	vec := make([]float32, EmbeddingDimensions)
 	tokens := tokenizeWords(text)

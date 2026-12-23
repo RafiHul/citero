@@ -145,7 +145,6 @@ func TestLLMSettingsEncryptionMaskingAndRBAC(t *testing.T) {
 	tokenStaffA, _ := jwtMgr.GenerateToken(staffA, orgA, auth.RoleStaff)
 	tokenAdminB, _ := jwtMgr.GenerateToken(adminB, orgB, auth.RoleAdmin)
 
-	// 1. Staff ditolak 403
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/settings/llm", nil)
 	req.Header.Set("Authorization", "Bearer "+tokenStaffA)
 	rec := httptest.NewRecorder()
@@ -154,7 +153,6 @@ func TestLLMSettingsEncryptionMaskingAndRBAC(t *testing.T) {
 		t.Fatalf("expected 403 for staff, got %d", rec.Code)
 	}
 
-	// 2. Sebelum diatur -> is_configured: false, settings: null
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/settings/llm", nil)
 	req.Header.Set("Authorization", "Bearer "+tokenAdminA)
 	rec = httptest.NewRecorder()
@@ -168,7 +166,6 @@ func TestLLMSettingsEncryptionMaskingAndRBAC(t *testing.T) {
 		t.Fatalf("expected unconfigured response, got %+v", initial)
 	}
 
-	// 3. Konfigurasi pertama tanpa api_key -> 422
 	noKeyBody, _ := json.Marshal(UpsertLLMSettingsInput{
 		BaseURL:   "https://openrouter.ai/api/v1",
 		ModelName: "openai/gpt-4o-mini",
@@ -181,7 +178,6 @@ func TestLLMSettingsEncryptionMaskingAndRBAC(t *testing.T) {
 		t.Fatalf("expected 422 when initial api_key is empty, got %d", rec.Code)
 	}
 
-	// 4. Konfigurasi valid -> disimpan terenkripsi & dikembalikan masked
 	rawSecretKey := "sk-or-v1-secret-token-99881234"
 	validBody, _ := json.Marshal(UpsertLLMSettingsInput{
 		BaseURL:   "https://openrouter.ai/api/v1/",
@@ -209,7 +205,6 @@ func TestLLMSettingsEncryptionMaskingAndRBAC(t *testing.T) {
 		t.Fatalf("unexpected saved settings: %+v", saved)
 	}
 
-	// 5. Update model_name dengan api_key kosong -> tetap memakai key terenkripsi sebelumnya
 	updateModelBody, _ := json.Marshal(UpsertLLMSettingsInput{
 		BaseURL:   "https://openrouter.ai/api/v1",
 		APIKey:    "",
@@ -227,7 +222,6 @@ func TestLLMSettingsEncryptionMaskingAndRBAC(t *testing.T) {
 		t.Fatalf("unexpected decrypted config after partial update: %+v (err=%v)", decCfg, err)
 	}
 
-	// 6. Isolasi Multi-Tenant: Org B tetap unconfigured
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/settings/llm", nil)
 	req.Header.Set("Authorization", "Bearer "+tokenAdminB)
 	rec = httptest.NewRecorder()
@@ -248,22 +242,22 @@ func TestSSRFProtectionAndDNSRebindingDefense(t *testing.T) {
 	prodPolicy := testURLPolicy(true, dnsRecords)
 
 	ssrfPayloads := []string{
-		"http://api.openai.com/v1",                        // HTTP ditolak di production
-		"https://localhost:4111/v1",                       // localhost
-		"https://mastra.internal/v1",                      // .internal
-		"https://metadata.google.internal/computeMetadata",// GCP metadata
-		"https://127.0.0.1:8080/v1",                       // IPv4 loopback
-		"https://[::1]:8080/v1",                           // IPv6 loopback
-		"https://169.254.169.254/latest/meta-data",        // AWS/Cloud IMDS link-local
-		"https://[::ffff:169.254.169.254]/v1",             // IPv4-mapped IPv6 IMDS bypass attempt
-		"https://10.0.0.5/v1",                             // RFC1918 10/8
-		"https://172.16.5.1/v1",                           // RFC1918 172.16/12
-		"https://192.168.1.1/v1",                          // RFC1918 192.168/16
-		"https://100.64.0.1/v1",                           // CGNAT 100.64/10
-		"https://0.0.0.0/v1",                              // Unspecified
-		"https://user:pass@api.openai.com/v1",             // Embedded credentials
-		"https://rebind.evil.test/v1",                     // Domain resolving to 169.254.169.254
-		"https://corp.evil.test/v1",                       // Domain resolving to 10.0.0.42
+		"http://api.openai.com/v1",
+		"https://localhost:4111/v1",
+		"https://mastra.internal/v1",
+		"https://metadata.google.internal/computeMetadata",
+		"https://127.0.0.1:8080/v1",
+		"https://[::1]:8080/v1",
+		"https://169.254.169.254/latest/meta-data",
+		"https://[::ffff:169.254.169.254]/v1",
+		"https://10.0.0.5/v1",
+		"https://172.16.5.1/v1",
+		"https://192.168.1.1/v1",
+		"https://100.64.0.1/v1",
+		"https://0.0.0.0/v1",
+		"https://user:pass@api.openai.com/v1",
+		"https://rebind.evil.test/v1",
+		"https://corp.evil.test/v1",
 	}
 
 	for _, unsafeURL := range ssrfPayloads {
@@ -273,12 +267,10 @@ func TestSSRFProtectionAndDNSRebindingDefense(t *testing.T) {
 		}
 	}
 
-	// Public HTTPS URL lolos
 	if msg := validateSafeLLMBaseURL(context.Background(), "https://api.openai.com/v1", prodPolicy); msg != "" {
 		t.Fatalf("expected valid public HTTPS URL to pass, got error: %s", msg)
 	}
 
-	// Simulasi DNS Rebinding: saat PUT awal menunjuk IP publik, lalu saat Ask berubah ke 169.254.169.254
 	cipher, _ := crypto.NewCipher([]byte("0123456789abcdef0123456789abcdef"))
 	dnsRecords["dynamic.llm.test"] = []netip.Addr{netip.MustParseAddr("104.18.6.192")}
 	svc := newInMemorySettingsService(cipher, prodPolicy)
@@ -294,7 +286,6 @@ func TestSSRFProtectionAndDNSRebindingDefense(t *testing.T) {
 		t.Fatalf("expected initial save with public DNS to succeed, got %v", err)
 	}
 
-	// DNS berubah ke IP metadata internal sebelum chat/ask dipanggil
 	dnsRecords["dynamic.llm.test"] = []netip.Addr{netip.MustParseAddr("169.254.169.254")}
 	if _, err := svc.GetDecryptedLLMConfig(context.Background(), orgID); !errors.Is(err, ErrUnsafeLLMBaseURL) {
 		t.Fatalf("expected time-of-use DNS rebinding check to block with ErrUnsafeLLMBaseURL, got %v", err)

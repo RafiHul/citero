@@ -10,8 +10,6 @@ import (
 	"gorm.io/gorm/logger"
 )
 
-// Connect membuka koneksi GORM ke PostgreSQL tanpa AutoMigrate
-// (seluruh skema dikelola melalui migrasi goose).
 func Connect(databaseURL string, appEnv string) (*gorm.DB, error) {
 	logLevel := logger.Warn
 	if appEnv == "development" {

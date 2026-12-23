@@ -10,8 +10,6 @@ import (
 	"time"
 )
 
-// LoginLockout mencegah serangan brute-force / credential stuffing dengan mengunci sementara
-// kombinasi (IP + slug organisasi + email) setelah gagal login berulang kali.
 type LoginLockout struct {
 	store       Store
 	maxFailures int64
@@ -32,7 +30,6 @@ func NewLoginLockout(store Store, maxFailures int64, window time.Duration) *Logi
 	}
 }
 
-// Check memeriksa apakah kombinasi kredensial & IP saat ini sedang dalam masa lockout.
 func (l *LoginLockout) Check(ctx context.Context, ip, orgSlug, email string) (locked bool, retryAfterSec int, err error) {
 	if l == nil || l.store == nil {
 		return false, 0, nil
@@ -51,7 +48,6 @@ func (l *LoginLockout) Check(ctx context.Context, ip, orgSlug, email string) (lo
 	return false, 0, nil
 }
 
-// RecordFailure menambah hitungan gagal login.
 func (l *LoginLockout) RecordFailure(ctx context.Context, ip, orgSlug, email string) error {
 	if l == nil || l.store == nil {
 		return nil
@@ -60,7 +56,6 @@ func (l *LoginLockout) RecordFailure(ctx context.Context, ip, orgSlug, email str
 	return err
 }
 
-// Reset menghapus hitungan gagal login setelah pengguna berhasil masuk.
 func (l *LoginLockout) Reset(ctx context.Context, ip, orgSlug, email string) error {
 	if l == nil || l.store == nil {
 		return nil
@@ -68,7 +63,6 @@ func (l *LoginLockout) Reset(ctx context.Context, ip, orgSlug, email string) err
 	return l.store.Reset(ctx, buildLockoutKey(ip, orgSlug, email))
 }
 
-// buildLockoutKey meng-hash identitas menggunakan SHA-256 agar email pengguna tidak tersimpan plaintext sebagai key Redis.
 func buildLockoutKey(ip, orgSlug, email string) string {
 	normalized := fmt.Sprintf(
 		"%s|%s|%s",

@@ -74,7 +74,6 @@ func (h *Handler) UploadDocument(c *gin.Context) {
 		return
 	}
 
-	// Batasi pembacaan body HTTP agar file raksasa tidak membebani memori server (+1 MB overhead form fields)
 	maxBodyBytes := (h.maxUploadMB + 1) * 1024 * 1024
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBodyBytes)
 

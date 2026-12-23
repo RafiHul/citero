@@ -194,7 +194,6 @@ func TestDocumentUploadValidationS3LifecycleAndMultiTenant(t *testing.T) {
 	tokenStaffA, _ := jwtMgr.GenerateToken(staffA, orgA, auth.RoleStaff)
 	tokenAdminB, _ := jwtMgr.GenerateToken(adminB, orgB, auth.RoleAdmin)
 
-	// 1. Staff ditolak 403
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/documents", nil)
 	req.Header.Set("Authorization", "Bearer "+tokenStaffA)
 	rec := httptest.NewRecorder()
@@ -221,7 +220,6 @@ func TestDocumentUploadValidationS3LifecycleAndMultiTenant(t *testing.T) {
 		return &b, w.FormDataContentType()
 	}
 
-	// 2. Ekstensi tidak didukung (.exe) -> 422
 	badExtBody, badExtCT := buildMultipart("malware.exe", "bin", "SOP", "v1.0", AccessAllStaff, "", StatusPublished)
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/documents", badExtBody)
 	req.Header.Set("Content-Type", badExtCT)
@@ -232,7 +230,6 @@ func TestDocumentUploadValidationS3LifecycleAndMultiTenant(t *testing.T) {
 		t.Fatalf("expected 422 for unsupported extension, got %d", rec.Code)
 	}
 
-	// 3. division_only tanpa division_id -> 422
 	noDivBody, noDivCT := buildMultipart("sop.pdf", "%PDF-1.4...", "SOP CS", "v1.0", AccessDivisionOnly, "", StatusPublished)
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/documents", noDivBody)
 	req.Header.Set("Content-Type", noDivCT)
@@ -243,7 +240,6 @@ func TestDocumentUploadValidationS3LifecycleAndMultiTenant(t *testing.T) {
 		t.Fatalf("expected 422 when division_only lacks division_id, got %d", rec.Code)
 	}
 
-	// 3b. Spoofed file: ekstensi .pdf tetapi isinya bukan PDF (%PDF-) -> wajib ditolak 422
 	spoofPDFBody, spoofPDFCT := buildMultipart("palsu.pdf", "<html><script>alert(1)</script></html>", "SOP Palsu", "v1.0", AccessAllStaff, "", StatusPublished)
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/documents", spoofPDFBody)
 	req.Header.Set("Content-Type", spoofPDFCT)
@@ -254,7 +250,6 @@ func TestDocumentUploadValidationS3LifecycleAndMultiTenant(t *testing.T) {
 		t.Fatalf("expected 422 for spoofed PDF content without %%PDF- magic header, got %d", rec.Code)
 	}
 
-	// 4. Upload valid -> 201 Created, indexing_status = processing, tersimpan di S3 dengan prefix orgA & server-determined Content-Type
 	okBody, okCT := buildMultipart("sop_refund.md", "# Refund\n50% untuk H-1", "SOP Refund", "v2.0", AccessAllStaff, "", StatusPublished)
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/documents", okBody)
 	req.Header.Set("Content-Type", okCT)
@@ -281,7 +276,6 @@ func TestDocumentUploadValidationS3LifecycleAndMultiTenant(t *testing.T) {
 		t.Fatalf("expected server-determined Content-Type 'text/markdown; charset=utf-8', got %q", s3Mock.contentTypes[expectedS3Key])
 	}
 
-	// 5. Admin B mencoba menghapus dokumen milik Org A -> 404 NOT_FOUND, objek S3 Org A tetap aman
 	req = httptest.NewRequest(http.MethodDelete, "/api/v1/documents/"+uploaded.Document.ID.String(), nil)
 	req.Header.Set("Authorization", "Bearer "+tokenAdminB)
 	rec = httptest.NewRecorder()
@@ -293,7 +287,6 @@ func TestDocumentUploadValidationS3LifecycleAndMultiTenant(t *testing.T) {
 		t.Fatal("S3 object should NOT have been deleted by cross-tenant request")
 	}
 
-	// 6. Admin A menghapus dokumen -> 200 OK & objek S3 ikut terhapus
 	req = httptest.NewRequest(http.MethodDelete, "/api/v1/documents/"+uploaded.Document.ID.String(), nil)
 	req.Header.Set("Authorization", "Bearer "+tokenAdminA)
 	rec = httptest.NewRecorder()

@@ -24,7 +24,6 @@ type Cipher struct {
 	gcm cipher.AEAD
 }
 
-// NewCipher membuat instance AES-256-GCM dari kunci 32 byte.
 func NewCipher(key []byte) (*Cipher, error) {
 	if len(key) != 32 {
 		return nil, ErrInvalidKeyLength
@@ -43,8 +42,6 @@ func NewCipher(key []byte) (*Cipher, error) {
 	return &Cipher{gcm: gcm}, nil
 }
 
-// Encrypt mengenkripsi plaintext dengan nonce acak baru dan menyertakan prefix versi kunci "v1:<base64>"
-// agar mendukung rotasi kunci di masa depan.
 func (c *Cipher) Encrypt(plaintext string) (string, error) {
 	if plaintext == "" {
 		return "", ErrEmptyPlaintext
@@ -59,7 +56,6 @@ func (c *Cipher) Encrypt(plaintext string) (string, error) {
 	return CurrentKeyVersion + ":" + base64.StdEncoding.EncodeToString(sealed), nil
 }
 
-// Decrypt mendekripsi ciphertext berprefix "v1:" (serta tetap kompatibel dengan format lama tanpa prefix).
 func (c *Cipher) Decrypt(encodedCiphertext string) (string, error) {
 	if encodedCiphertext == "" {
 		return "", ErrInvalidCiphertext

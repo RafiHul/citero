@@ -62,7 +62,6 @@ func (s *Service) GetDecryptedLLMConfig(ctx context.Context, orgID uuid.UUID) (*
 		return nil, ErrLLMNotConfigured
 	}
 
-	// Time-of-use SSRF re-validation (mencegah DNS rebinding setelah penyimpanan awal)
 	if msg := validateSafeLLMBaseURL(ctx, row.BaseURL, s.urlPolicy); msg != "" {
 		return nil, ErrUnsafeLLMBaseURL
 	}

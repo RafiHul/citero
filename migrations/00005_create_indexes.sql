@@ -1,5 +1,4 @@
 -- +goose Up
--- Composite & foreign key indexes untuk isolasi multi-tenant, RBAC, dan performa CASCADE
 CREATE INDEX idx_users_org ON users(organization_id);
 CREATE INDEX idx_user_divisions_division_id ON user_divisions(division_id);
 
@@ -19,7 +18,6 @@ CREATE INDEX idx_query_audit_logs_user_id ON query_audit_logs(user_id);
 
 CREATE INDEX idx_org_llm_settings_updated_by ON organization_llm_settings(updated_by);
 
--- Vector similarity search (HNSW cosine distance)
 CREATE INDEX idx_chunks_embedding_hnsw ON document_chunks
 USING hnsw (embedding vector_cosine_ops);
 

@@ -14,7 +14,6 @@ import (
 )
 
 func (s *Service) spawnIndexingJob(docID, orgID uuid.UUID, fileName, fileType string, fileBytes []byte) {
-	// Salin slice byte agar aman dipakai di goroutine setelah HTTP request selesai
 	copied := make([]byte, len(fileBytes))
 	copy(copied, fileBytes)
 
@@ -39,7 +38,6 @@ func (s *Service) runIndexingJob(ctx context.Context, docID, orgID uuid.UUID, fi
 	}
 
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// Pastikan dokumen masih ada (belum dihapus Admin saat proses ingest berjalan)
 		var count int64
 		if err := tx.Model(&Document{}).Where("id = ? AND organization_id = ?", docID, orgID).Count(&count).Error; err != nil {
 			return err

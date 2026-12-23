@@ -63,13 +63,11 @@ func TestJWTGenerateAndParse(t *testing.T) {
 		t.Fatalf("expected role %s, got %s", RoleAdmin, claims.Role)
 	}
 
-	// Wrong secret must fail
 	otherMgr, _ := NewJWTManager("another-different-secret-key-1234", time.Hour)
 	if _, err := otherMgr.ParseToken(token); err == nil {
 		t.Fatal("expected ParseToken with wrong secret to fail")
 	}
 
-	// Invalid role must fail
 	if _, err := mgr.GenerateToken(userID, orgID, "superadmin"); err != ErrInvalidRole {
 		t.Fatalf("expected ErrInvalidRole, got %v", err)
 	}
@@ -79,7 +77,6 @@ func TestJWTExpiredAndAlgNoneRejected(t *testing.T) {
 	secret := "super-secret-jwt-key-minimal-16-chars"
 	mgr, _ := NewJWTManager(secret, time.Hour)
 
-	// Expired token
 	expiredClaims := Claims{
 		OrgID: uuid.New(),
 		Role:  RoleStaff,
@@ -94,7 +91,6 @@ func TestJWTExpiredAndAlgNoneRejected(t *testing.T) {
 		t.Fatal("expected expired token to be rejected")
 	}
 
-	// alg: none attack token
 	unsignedToken, _ := jwt.NewWithClaims(jwt.SigningMethodNone, Claims{
 		OrgID: uuid.New(),
 		Role:  RoleAdmin,

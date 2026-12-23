@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// ValidationFault menampung daftar pesan error validasi per field (HTTP 422).
 type ValidationFault struct {
 	Fields map[string]string
 }
@@ -68,8 +67,6 @@ func NormalizePagination(page, limit int) (cleanPage int, cleanLimit int, offset
 	return cleanPage, cleanLimit, offset
 }
 
-// ValidatePasswordStrength memvalidasi kekuatan password pengguna:
-// minimal 10 karakter, maksimal 72 byte (batas bcrypt), serta wajib memuat huruf dan angka/simbol.
 func ValidatePasswordStrength(password string) string {
 	if len([]rune(password)) < 10 || len([]byte(password)) > 72 {
 		return "Password wajib 10-72 karakter"

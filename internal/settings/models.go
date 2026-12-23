@@ -44,7 +44,6 @@ type UpsertLLMSettingsInput struct {
 	MaxTokens   *int     `json:"max_tokens"`
 }
 
-// DecryptedLLMConfig hanya digunakan secara internal oleh modul chat saat memanggil Mastra AI Service.
 type DecryptedLLMConfig struct {
 	BaseURL     string  `json:"base_url"`
 	APIKey      string  `json:"api_key"`

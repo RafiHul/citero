@@ -22,7 +22,6 @@ func TestRateLimitByIPAndByActor(t *testing.T) {
 		c.JSON(http.StatusOK, gin.H{"ok": true})
 	})
 
-	// 2 request pertama lolos, request ke-3 wajib 429 + Retry-After
 	for i := 1; i <= 3; i++ {
 		req := httptest.NewRequest(http.MethodPost, "/login", nil)
 		req.RemoteAddr = "203.0.113.10:54321"
@@ -42,7 +41,6 @@ func TestRateLimitByIPAndByActor(t *testing.T) {
 		}
 	}
 
-	// IP berbeda tidak ikut terblokir
 	otherReq := httptest.NewRequest(http.MethodPost, "/login", nil)
 	otherReq.RemoteAddr = "198.51.100.77:54321"
 	otherRec := httptest.NewRecorder()
@@ -106,7 +104,6 @@ func TestLoginLockoutLifecycle(t *testing.T) {
 		t.Fatalf("expected locked=true after 3 failures, got locked=%v retrySec=%d err=%v", locked, retrySec, err)
 	}
 
-	// Reset setelah sukses login membuka kunci kembali
 	if err := lockout.Reset(ctx, "203.0.113.5", "klinik-sehat", "budi@klinik.id"); err != nil {
 		t.Fatalf("Reset error: %v", err)
 	}

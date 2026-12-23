@@ -78,7 +78,6 @@ func validateUpsertInput(ctx context.Context, in UpsertLLMSettingsInput, policy 
 	}, nil
 }
 
-// validateSafeLLMBaseURL mencegah serangan SSRF melalui konfigurasi Base URL LLM organisasi.
 func validateSafeLLMBaseURL(ctx context.Context, raw string, policy URLPolicy) string {
 	if raw == "" {
 		return "Base URL wajib diisi (contoh: https://openrouter.ai/api/v1)"
@@ -108,7 +107,6 @@ func validateSafeLLMBaseURL(ctx context.Context, raw string, policy URLPolicy) s
 		return "Base URL tidak boleh mengarah ke host lokal atau internal"
 	}
 
-	// Jika host berupa literal IP (IPv4 / IPv6)
 	if addr, parseErr := netip.ParseAddr(host); parseErr == nil {
 		if isBlockedIP(addr) {
 			return "Base URL tidak boleh mengarah ke alamat IP lokal, privat, atau metadata internal"
@@ -116,7 +114,6 @@ func validateSafeLLMBaseURL(ctx context.Context, raw string, policy URLPolicy) s
 		return ""
 	}
 
-	// Host berupa nama domain: resolusi DNS untuk menolak domain yang menunjuk ke IP internal
 	if policy.ResolveHost == nil {
 		return ""
 	}

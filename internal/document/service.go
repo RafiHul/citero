@@ -42,7 +42,6 @@ func NewService(db *gorm.DB, store storage.ObjectStorage, ai aiclient.Client, ma
 	}
 }
 
-// WaitIndexingJobs menunggu seluruh background worker indexing selesai (berguna untuk graceful shutdown & test).
 func (s *Service) WaitIndexingJobs() {
 	s.wg.Wait()
 }

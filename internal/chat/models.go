@@ -18,7 +18,6 @@ const (
 	SafeFallbackMessage = "Maaf, saya tidak menemukan informasi mengenai hal tersebut di dokumen SOP yang dapat Anda akses. Silakan konfirmasi ke Manajer atau PIC divisi terkait."
 )
 
-// UUIDArray mengonversi slice UUID Go menjadi format literal array UUID PostgreSQL ("{uuid1,uuid2}").
 type UUIDArray []uuid.UUID
 
 func (a UUIDArray) Value() (driver.Value, error) {
@@ -84,8 +83,6 @@ type RetrievedChunk struct {
 	Content       string    `gorm:"column:content"`
 	Similarity    float64   `gorm:"column:similarity"`
 }
-
-// Public DTOs sesuai api_contract.md
 
 type CitationDTO struct {
 	ChunkID       uuid.UUID `json:"chunk_id"`

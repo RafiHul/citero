@@ -80,7 +80,6 @@ func (f *fakeOrgService) CreateUser(_ context.Context, orgID uuid.UUID, in Creat
 		return nil, httpx.SingleFieldFault("division_ids", "invalid uuid")
 	}
 
-	// Pastikan setiap division_id milik orgID yang sama
 	validDivs := make(map[uuid.UUID]string)
 	for _, d := range f.divisions[orgID] {
 		validDivs[d.ID] = d.Name
@@ -163,7 +162,6 @@ func TestMultiTenantAndRBACOrganizationEndpoints(t *testing.T) {
 	tokenStaffA, _ := jwtMgr.GenerateToken(staffA, orgA, auth.RoleStaff)
 	tokenAdminB, _ := jwtMgr.GenerateToken(adminB, orgB, auth.RoleAdmin)
 
-	// 1. Staff A ditolak 403 di endpoint Admin
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/divisions", nil)
 	req.Header.Set("Authorization", "Bearer "+tokenStaffA)
 	rec := httptest.NewRecorder()
@@ -172,7 +170,6 @@ func TestMultiTenantAndRBACOrganizationEndpoints(t *testing.T) {
 		t.Fatalf("expected 403 for staff, got %d", rec.Code)
 	}
 
-	// 2. Admin A membuat 2 divisi ("CS" dan "Operasional")
 	createDiv := func(token, name string) (int, DivisionItemDTO) {
 		b, _ := json.Marshal(CreateDivisionInput{Name: name})
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/divisions", bytes.NewReader(b))
@@ -194,18 +191,15 @@ func TestMultiTenantAndRBACOrganizationEndpoints(t *testing.T) {
 	if code != http.StatusCreated {
 		t.Fatalf("expected 201 creating Operasional, got %d", code)
 	}
-	// Duplikat di Org A -> 409
 	code, _ = createDiv(tokenAdminA, "CS")
 	if code != http.StatusConflict {
 		t.Fatalf("expected 409 duplicate division in same org, got %d", code)
 	}
-	// Nama sama di Org B -> 201 (isolasi multi-tenant)
 	code, divOrgB := createDiv(tokenAdminB, "CS")
 	if code != http.StatusCreated {
 		t.Fatalf("expected 201 same division name in Org B, got %d", code)
 	}
 
-	// 3. Admin A membuat staf multi-divisi (CS + Operasional) -> 201
 	userBody, _ := json.Marshal(CreateUserInput{
 		Name:        "Siti",
 		Email:       "siti@orga.id",
@@ -228,7 +222,6 @@ func TestMultiTenantAndRBACOrganizationEndpoints(t *testing.T) {
 		t.Fatalf("expected 2 divisions attached, got %d", len(created.User.Divisions))
 	}
 
-	// 4. Admin A mencoba memasang division milik Org B -> 422 VALIDATION_ERROR
 	crossDivBody, _ := json.Marshal(CreateUserInput{
 		Name:        "Bocor",
 		Email:       "bocor@orga.id",
@@ -244,7 +237,6 @@ func TestMultiTenantAndRBACOrganizationEndpoints(t *testing.T) {
 		t.Fatalf("expected 422 assigning cross-org division, got %d", rec.Code)
 	}
 
-	// 5. Admin B mencoba PATCH user milik Org A -> 404 NOT_FOUND (zero cross-tenant leakage)
 	newName := "Hacked"
 	patchBody, _ := json.Marshal(UpdateUserInput{Name: &newName})
 	req = httptest.NewRequest(http.MethodPatch, "/api/v1/users/"+created.User.ID.String(), bytes.NewReader(patchBody))
@@ -255,7 +247,6 @@ func TestMultiTenantAndRBACOrganizationEndpoints(t *testing.T) {
 		t.Fatalf("expected 404 when Admin B updates Org A user, got %d", rec.Code)
 	}
 
-	// 6. Admin A mencoba menonaktifkan dirinya sendiri -> 422
 	falseVal := false
 	selfDeactivate, _ := json.Marshal(UpdateUserInput{IsActive: &falseVal})
 	req = httptest.NewRequest(http.MethodPatch, "/api/v1/users/"+adminA.String(), bytes.NewReader(selfDeactivate))

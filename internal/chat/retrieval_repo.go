@@ -20,8 +20,6 @@ func NewPGVectorRepository(db *gorm.DB) *PGVectorRepository {
 	return &PGVectorRepository{db: db}
 }
 
-// SearchAuthorizedChunks menjalankan pre-retrieval RBAC + multi-tenant filtering menggunakan GORM Model,
-// relasi InnerJoins("Document"), dan Scopes sebelum potongan dokumen dikirim ke layanan AI.
 func (r *PGVectorRepository) SearchAuthorizedChunks(
 	ctx context.Context,
 	actor *auth.Actor,
@@ -60,7 +58,6 @@ func (r *PGVectorRepository) SearchAuthorizedChunks(
 	return rows, err
 }
 
-// GetAuthorizedChunkByID memverifikasi RBAC penuh menggunakan GORM Model & Scope yang sama sebelum mengembalikan teks asli chunk.
 func (r *PGVectorRepository) GetAuthorizedChunkByID(
 	ctx context.Context,
 	actor *auth.Actor,
@@ -92,7 +89,6 @@ func (r *PGVectorRepository) GetAuthorizedChunkByID(
 	return &out, nil
 }
 
-// authorizedChunkScope menggunakan relasi ORM InnerJoins("Document") untuk mengunci isolasi multi-tenant, status publikasi, dan peran RBAC.
 func authorizedChunkScope(actor *auth.Actor) func(db *gorm.DB) *gorm.DB {
 	return func(db *gorm.DB) *gorm.DB {
 		q := db.

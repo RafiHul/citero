@@ -166,10 +166,6 @@ func (s *Service) persistChatTurnAndAudit(
 	}, nil
 }
 
-// verifyAndEnrichAnswer menerapkan 3 lapis validasi post-LLM sesuai ai_rag_spec.md:
-// 1. Hanya menerima chunk_id yang benar-benar ada di daftar pre-filtered chunks yang dikirim ke Mastra.
-// 2. Jika is_grounded == true tetapi sitasi valid kosong, otomatis menurunkan ke SafeFallbackMessage.
-// 3. Melengkapi metadata dokumen, versi, halaman/bagian, dan label sitasi langsung dari record PostgreSQL.
 func verifyAndEnrichAnswer(aiOut *aiclient.AskOutput, retrieved []RetrievedChunk) (string, []CitationDTO, bool) {
 	if aiOut == nil {
 		return SafeFallbackMessage, []CitationDTO{}, false
@@ -316,8 +312,6 @@ func truncateRunes(s string, max int) string {
 	return strings.TrimSpace(string(runes[:max])) + "..."
 }
 
-// resolveVerifiedQuote memastikan kutipan yang dikembalikan LLM benar-benar berasal dari teks asli chunk
-// (setelah normalisasi whitespace & tanda kutip). Jika LLM mengarang kutipan, diganti otomatis dengan cuplikan asli chunk.
 func resolveVerifiedQuote(llmQuote string, chunkContent string) string {
 	normContent := normalizeSpaces(chunkContent)
 	if normContent == "" {

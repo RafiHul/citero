@@ -42,7 +42,6 @@ func TestLoadSuccessAndValidation(t *testing.T) {
 }
 
 func TestProductionRejectsMockAndExampleSecrets(t *testing.T) {
-	// 1. AI_MOCK_MODE=true ditolak di production (termasuk "PRODUCTION" uppercase)
 	setBaseValidEnv(t)
 	t.Setenv("APP_ENV", "PRODUCTION")
 	t.Setenv("AI_MOCK_MODE", "true")
@@ -50,7 +49,6 @@ func TestProductionRejectsMockAndExampleSecrets(t *testing.T) {
 		t.Fatal("expected error when AI_MOCK_MODE=true in production")
 	}
 
-	// 2. Placeholder JWT_SECRET ("change-me-...") ditolak di production meski >= 32 karakter
 	setBaseValidEnv(t)
 	t.Setenv("APP_ENV", "production")
 	t.Setenv("AI_MOCK_MODE", "false")
@@ -61,14 +59,12 @@ func TestProductionRejectsMockAndExampleSecrets(t *testing.T) {
 		t.Fatal("expected error for placeholder JWT_SECRET in production")
 	}
 
-	// 3. Kunci enkripsi contoh ("0123456789abcdef0123456789abcdef") ditolak di production
 	t.Setenv("JWT_SECRET", "prod-random-jwt-secret-key-998877665544")
 	t.Setenv("APP_ENCRYPTION_KEY", "0123456789abcdef0123456789abcdef")
 	if _, err := Load(); err == nil {
 		t.Fatal("expected error for example APP_ENCRYPTION_KEY in production")
 	}
 
-	// 4. Secret production kuat lolos semua pemeriksaan
 	t.Setenv("APP_ENCRYPTION_KEY", "a9b8c7d6e5f40312a9b8c7d6e5f40312a9b8c7d6e5f40312a9b8c7d6e5f40312")
 	if _, err := Load(); err != nil {
 		t.Fatalf("expected strong production config to pass, got: %v", err)
