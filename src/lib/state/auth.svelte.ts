@@ -17,7 +17,12 @@ function readStoredToken(): string | null {
 		return null;
 	}
 	try {
-		return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+		const sessionToken = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
+		if (sessionToken) {
+			return sessionToken;
+		}
+		window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+		return null;
 	} catch {
 		return null;
 	}
@@ -28,10 +33,11 @@ function writeStoredToken(token: string | null): void {
 		return;
 	}
 	try {
+		window.localStorage.removeItem(TOKEN_STORAGE_KEY);
 		if (token) {
-			window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+			window.sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
 		} else {
-			window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+			window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
 		}
 	} catch {
 		return;
@@ -89,8 +95,6 @@ class AuthState {
 			await this.refreshMe();
 		} catch (err) {
 			if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-				this.clearSession();
-			} else {
 				this.clearSession();
 			}
 		} finally {
