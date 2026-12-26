@@ -69,6 +69,25 @@ INTERNAL_API_KEY=<same-secret-as-citero-ai>
 
 ---
 
+## Running with Docker Compose
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+Verify health:
+
+```bash
+curl http://localhost:4111/health
+```
+
+Notes:
+- Exposes port `4111` by default (configurable via `PORT` in `.env`).
+- Includes `host.docker.internal` mapping so local LLM providers (such as Ollama when `ALLOW_PRIVATE_LLM_URLS=true`) can be reached from inside the container.
+
+---
+
 ## Testing & Building
 
 ```bash
