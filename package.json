@@ -1,13 +1,15 @@
 {
   "name": "citero-ai",
   "version": "1.0.0",
-  "description": "A general-purpose Mastra agent with a local workspace, shell tools, memory, task tracking, web access, and recurring schedules.",
+  "description": "Internal Mastra AI orchestrator and RAG ingestion/grounding service for Citero SOP Copilot.",
   "main": "index.js",
   "private": true,
   "scripts": {
     "dev": "mastra dev",
     "build": "mastra build",
-    "start": "mastra start"
+    "start": "mastra start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "keywords": [],
   "author": "",
@@ -22,11 +24,14 @@
     "@mastra/libsql": "1.35.1",
     "@mastra/memory": "1.45.0",
     "@mastra/observability": "1.25.3",
+    "mammoth": "^1.13.1",
+    "unpdf": "^3.1.0",
     "zod": "^4.5.0"
   },
   "devDependencies": {
     "@types/node": "latest",
     "mastra": "1.44.1",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   }
 }
