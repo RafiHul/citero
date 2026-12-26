@@ -9,19 +9,39 @@ import {
   SensitiveDataFilter,
 } from '@mastra/observability';
 import { loadEnvConfig, type EnvConfig } from '../config/env';
+import { createInternalEmbedRoute } from '../routes/embed';
 import { createHealthRoute, createInternalHealthRoute } from '../routes/health';
 import {
   createInternalAuthMiddleware,
   createProductionApiSurfaceGuard,
 } from '../security/internal-auth';
+import { createSafeOutboundFetch } from '../security/ssrf-guard';
+import { PlatformEmbeddingService } from '../services/embedding';
 
 let cachedConfig: EnvConfig | null = null;
+let cachedEmbeddingService: PlatformEmbeddingService | null = null;
 
 export function getRuntimeConfig(): EnvConfig {
   if (!cachedConfig) {
     cachedConfig = loadEnvConfig();
   }
   return cachedConfig;
+}
+
+export function getEmbeddingService(): PlatformEmbeddingService {
+  if (!cachedEmbeddingService) {
+    const cfg = getRuntimeConfig();
+    const safeFetch = createSafeOutboundFetch({
+      requireHttps: cfg.nodeEnv === 'production' && !cfg.allowPrivateLlmUrls,
+      allowPrivateHosts: cfg.allowPrivateLlmUrls,
+    });
+    cachedEmbeddingService = new PlatformEmbeddingService({
+      baseUrl: cfg.embeddingBaseUrl,
+      apiKey: cfg.embeddingApiKey,
+      fetchFn: safeFetch,
+    });
+  }
+  return cachedEmbeddingService;
 }
 
 const startupPort = Number(process.env.PORT ?? '4111') || 4111;
@@ -47,7 +67,11 @@ export const mastra = new Mastra({
         handler: productionApiGuard,
       },
     ],
-    apiRoutes: [createHealthRoute(), createInternalHealthRoute(internalAuth)],
+    apiRoutes: [
+      createHealthRoute(),
+      createInternalHealthRoute(internalAuth),
+      createInternalEmbedRoute(internalAuth, getEmbeddingService),
+    ],
   },
   storage: new MastraCompositeStore({
     id: 'composite-storage',
