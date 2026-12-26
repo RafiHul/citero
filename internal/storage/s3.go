@@ -34,7 +34,7 @@ func NewS3Storage(ctx context.Context, opts S3Options) (*S3Storage, error) {
 		),
 	)
 	if err != nil {
-		return nil, fmt.Errorf("gagal memuat konfigurasi S3: %w", err)
+		return nil, fmt.Errorf("failed to load S3 configuration: %w", err)
 	}
 
 	client := s3.NewFromConfig(awsCfg, func(o *s3.Options) {
@@ -63,7 +63,7 @@ func (s *S3Storage) Upload(ctx context.Context, key string, contentType string, 
 		ContentType:   aws.String(contentType),
 	})
 	if err != nil {
-		return fmt.Errorf("gagal mengunggah objek ke S3: %w", err)
+		return fmt.Errorf("failed to upload object to S3: %w", err)
 	}
 	return nil
 }
@@ -78,7 +78,7 @@ func (s *S3Storage) Delete(ctx context.Context, key string) error {
 		Key:    aws.String(key),
 	})
 	if err != nil {
-		return fmt.Errorf("gagal menghapus objek dari S3: %w", err)
+		return fmt.Errorf("failed to delete object from S3: %w", err)
 	}
 	return nil
 }

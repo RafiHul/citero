@@ -25,7 +25,7 @@ func NewHandler(svc ChatService) *Handler {
 func (h *Handler) Ask(c *gin.Context) {
 	actor, ok := auth.GetActor(c)
 	if !ok {
-		httpx.Unauthorized(c, "Autentikasi diperlukan")
+		httpx.Unauthorized(c, "Authentication is required")
 		return
 	}
 
@@ -39,13 +39,13 @@ func (h *Handler) Ask(c *gin.Context) {
 		var valErr *httpx.ValidationFault
 		switch {
 		case errors.As(err, &valErr):
-			httpx.ValidationError(c, "Validasi input gagal", valErr.Fields)
+			httpx.ValidationError(c, "Input validation failed", valErr.Fields)
 		case errors.Is(err, settings.ErrLLMNotConfigured):
 			httpx.Error(
 				c,
 				http.StatusUnprocessableEntity,
 				httpx.CodeLLMNotConfigured,
-				"Pengaturan LLM organisasi belum dikonfigurasi. Silakan hubungi Admin perusahaan Anda.",
+				"Organization LLM settings are not configured yet. Please contact your workspace Admin.",
 				nil,
 			)
 		case errors.Is(err, settings.ErrUnsafeLLMBaseURL):
@@ -53,17 +53,17 @@ func (h *Handler) Ask(c *gin.Context) {
 				c,
 				http.StatusUnprocessableEntity,
 				httpx.CodeValidationError,
-				"Base URL LLM organisasi tidak diizinkan oleh kebijakan keamanan jaringan. Silakan perbarui di Pengaturan LLM.",
+				"Organization LLM Base URL is blocked by network security policy. Please update it in LLM Settings.",
 				nil,
 			)
 		case errors.Is(err, ErrSessionNotFound):
-			httpx.NotFound(c, "Sesi percakapan tidak ditemukan")
+			httpx.NotFound(c, "Chat session not found")
 		case errors.Is(err, aiclient.ErrServiceUnavailable):
 			httpx.Error(
 				c,
 				http.StatusBadGateway,
 				httpx.CodeAIServiceUnavailable,
-				"Layanan AI sedang tidak dapat merespons. Silakan coba beberapa saat lagi.",
+				"AI service is temporarily unavailable. Please try again in a moment.",
 				nil,
 			)
 		default:
@@ -78,18 +78,18 @@ func (h *Handler) Ask(c *gin.Context) {
 func (h *Handler) ListSessions(c *gin.Context) {
 	actor, ok := auth.GetActor(c)
 	if !ok {
-		httpx.Unauthorized(c, "Autentikasi diperlukan")
+		httpx.Unauthorized(c, "Authentication is required")
 		return
 	}
 
 	page, err := parsePositiveIntQuery(c, "page", 1)
 	if err != nil {
-		httpx.BadRequest(c, "Parameter 'page' harus berupa angka bulat positif", nil)
+		httpx.BadRequest(c, "Query parameter 'page' must be a positive integer", nil)
 		return
 	}
 	limit, err := parsePositiveIntQuery(c, "limit", 20)
 	if err != nil {
-		httpx.BadRequest(c, "Parameter 'limit' harus berupa angka bulat positif", nil)
+		httpx.BadRequest(c, "Query parameter 'limit' must be a positive integer", nil)
 		return
 	}
 
@@ -117,20 +117,20 @@ func parsePositiveIntQuery(c *gin.Context, key string, fallback int) (int, error
 func (h *Handler) GetSessionMessages(c *gin.Context) {
 	actor, ok := auth.GetActor(c)
 	if !ok {
-		httpx.Unauthorized(c, "Autentikasi diperlukan")
+		httpx.Unauthorized(c, "Authentication is required")
 		return
 	}
 
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil || sessionID == uuid.Nil {
-		httpx.BadRequest(c, "ID sesi tidak valid", nil)
+		httpx.BadRequest(c, "Invalid session ID", nil)
 		return
 	}
 
 	resp, err := h.svc.GetSessionMessages(c.Request.Context(), actor, sessionID)
 	if err != nil {
 		if errors.Is(err, ErrSessionNotFound) {
-			httpx.NotFound(c, "Sesi percakapan tidak ditemukan")
+			httpx.NotFound(c, "Chat session not found")
 			return
 		}
 		httpx.InternalError(c, "")
@@ -143,20 +143,20 @@ func (h *Handler) GetSessionMessages(c *gin.Context) {
 func (h *Handler) GetChunk(c *gin.Context) {
 	actor, ok := auth.GetActor(c)
 	if !ok {
-		httpx.Unauthorized(c, "Autentikasi diperlukan")
+		httpx.Unauthorized(c, "Authentication is required")
 		return
 	}
 
 	chunkID, err := uuid.Parse(c.Param("id"))
 	if err != nil || chunkID == uuid.Nil {
-		httpx.BadRequest(c, "ID chunk tidak valid", nil)
+		httpx.BadRequest(c, "Invalid chunk ID", nil)
 		return
 	}
 
 	chunk, err := h.svc.GetChunkDetail(c.Request.Context(), actor, chunkID)
 	if err != nil {
 		if errors.Is(err, ErrChunkNotFound) {
-			httpx.NotFound(c, "Potongan dokumen tidak ditemukan")
+			httpx.NotFound(c, "Document chunk not found")
 			return
 		}
 		httpx.InternalError(c, "")

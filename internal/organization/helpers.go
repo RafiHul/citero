@@ -34,21 +34,21 @@ func validateCreateUserInput(in CreateUserInput) (*cleanCreateUser, error) {
 
 	fields := make(map[string]string)
 	if name == "" || len(name) > 150 {
-		fields["name"] = "Nama wajib diisi (maksimal 150 karakter)"
+		fields["name"] = "Full name is required (maximum 150 characters)"
 	}
 	if !httpx.IsValidEmail(email) {
-		fields["email"] = "Format email tidak valid"
+		fields["email"] = "Enter a valid email address"
 	}
 	if pwMsg := httpx.ValidatePasswordStrength(password); pwMsg != "" {
 		fields["password"] = pwMsg
 	}
 	if !auth.IsValidRole(role) {
-		fields["role"] = "Peran harus 'admin' atau 'staff'"
+		fields["role"] = "Role must be 'admin' or 'staff'"
 	}
 
 	divIDs, err := httpx.ParseUniqueUUIDs(in.DivisionIDs)
 	if err != nil {
-		fields["division_ids"] = "Daftar division_ids harus berupa UUID yang valid"
+		fields["division_ids"] = "division_ids must contain valid UUIDs"
 	}
 	if len(fields) > 0 {
 		return nil, httpx.NewValidationFault(fields)
@@ -72,7 +72,7 @@ func validateUpdateUserInput(actor *auth.Actor, targetUserID uuid.UUID, in Updat
 	if in.Name != nil {
 		name := strings.TrimSpace(*in.Name)
 		if name == "" || len(name) > 150 {
-			fields["name"] = "Nama wajib diisi (maksimal 150 karakter)"
+			fields["name"] = "Full name is required (maximum 150 characters)"
 		} else {
 			updates["name"] = name
 		}
@@ -81,9 +81,9 @@ func validateUpdateUserInput(actor *auth.Actor, targetUserID uuid.UUID, in Updat
 	if in.Role != nil {
 		role := strings.TrimSpace(*in.Role)
 		if !auth.IsValidRole(role) {
-			fields["role"] = "Peran harus 'admin' atau 'staff'"
+			fields["role"] = "Role must be 'admin' or 'staff'"
 		} else if targetUserID == actor.UserID && role != auth.RoleAdmin {
-			fields["role"] = "Anda tidak dapat menurunkan peran akun Admin Anda sendiri"
+			fields["role"] = "You cannot demote your own Admin account"
 		} else {
 			updates["role"] = role
 		}
@@ -91,7 +91,7 @@ func validateUpdateUserInput(actor *auth.Actor, targetUserID uuid.UUID, in Updat
 
 	if in.IsActive != nil {
 		if !*in.IsActive && targetUserID == actor.UserID {
-			fields["is_active"] = "Anda tidak dapat menonaktifkan akun Anda sendiri"
+			fields["is_active"] = "You cannot deactivate your own account"
 		} else {
 			updates["is_active"] = *in.IsActive
 		}
@@ -102,7 +102,7 @@ func validateUpdateUserInput(actor *auth.Actor, targetUserID uuid.UUID, in Updat
 	if hasDivisions {
 		parsed, err := httpx.ParseUniqueUUIDs(*in.DivisionIDs)
 		if err != nil {
-			fields["division_ids"] = "Daftar division_ids harus berupa UUID yang valid"
+			fields["division_ids"] = "division_ids must contain valid UUIDs"
 		} else {
 			divIDs = parsed
 		}
@@ -145,7 +145,7 @@ func verifyOrgDivisions(tx *gorm.DB, orgID uuid.UUID, divIDs []uuid.UUID) error 
 	}
 
 	if int(count) != len(divIDs) {
-		return httpx.SingleFieldFault("division_ids", "Satu atau lebih divisi tidak ditemukan di organisasi Anda")
+		return httpx.SingleFieldFault("division_ids", "One or more selected divisions do not belong to your organization")
 	}
 	return nil
 }

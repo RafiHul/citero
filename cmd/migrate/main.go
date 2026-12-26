@@ -19,7 +19,7 @@ func main() {
 	_ = godotenv.Load()
 
 	if len(os.Args) < 2 {
-		log.Fatalf("penggunaan: go run ./cmd/migrate <up|up-by-one|down|down-to|redo|reset|status|version> [args...]")
+		log.Fatalf("usage: go run ./cmd/migrate <up|up-by-one|down|down-to|redo|reset|status|version> [args...]")
 	}
 
 	command := os.Args[1]
@@ -27,12 +27,12 @@ func main() {
 
 	databaseURL := strings.TrimSpace(os.Getenv("DATABASE_URL"))
 	if databaseURL == "" {
-		log.Fatal("DATABASE_URL wajib diisi di environment atau file .env")
+		log.Fatal("DATABASE_URL is required in environment or .env file")
 	}
 
 	db, err := sql.Open("pgx", databaseURL)
 	if err != nil {
-		log.Fatalf("gagal membuka koneksi database: %v", err)
+		log.Fatalf("failed to open database connection: %v", err)
 	}
 	defer db.Close()
 
@@ -40,18 +40,18 @@ func main() {
 	defer cancel()
 
 	if err := db.PingContext(ctx); err != nil {
-		log.Fatalf("gagal terhubung ke postgresql: %v", err)
+		log.Fatalf("failed to connect to PostgreSQL: %v", err)
 	}
 
 	goose.SetBaseFS(migrations.FS)
 	if err := goose.SetDialect("postgres"); err != nil {
-		log.Fatalf("gagal mengatur dialect goose: %v", err)
+		log.Fatalf("failed to configure goose dialect: %v", err)
 	}
 
 	runCtx, runCancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer runCancel()
 
 	if err := goose.RunContext(runCtx, command, db, ".", args...); err != nil {
-		log.Fatalf("goose %s gagal: %v", command, err)
+		log.Fatalf("goose %s failed: %v", command, err)
 	}
 }

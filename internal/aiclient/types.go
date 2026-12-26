@@ -7,7 +7,7 @@ import (
 
 const EmbeddingDimensions = 1536
 
-var ErrServiceUnavailable = errors.New("layanan AI tidak dapat dijangkau atau gagal merespons")
+var ErrServiceUnavailable = errors.New("AI service is unreachable or failed to respond")
 
 type IngestValidationError struct {
 	Message string

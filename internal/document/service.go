@@ -13,7 +13,7 @@ import (
 	"gorm.io/gorm"
 )
 
-var ErrDocumentNotFound = errors.New("dokumen tidak ditemukan")
+var ErrDocumentNotFound = errors.New("document not found")
 
 type DocumentService interface {
 	ListDocuments(ctx context.Context, orgID uuid.UUID, filter ListDocumentsFilter) (*ListDocumentsResponse, error)

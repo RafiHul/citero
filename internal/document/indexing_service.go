@@ -32,7 +32,7 @@ func (s *Service) runIndexingJob(ctx context.Context, docID, orgID uuid.UUID, fi
 	if err != nil {
 		errMsg := formatIndexingError(err)
 		if markErr := s.markIndexingFailed(ctx, docID, orgID, errMsg); markErr != nil {
-			log.Printf("gagal menyimpan status failed untuk dokumen %s: %v", docID, markErr)
+			log.Printf("failed to record failed indexing status for document %s: %v", docID, markErr)
 		}
 		return
 	}
@@ -81,8 +81,8 @@ func (s *Service) runIndexingJob(ctx context.Context, docID, orgID uuid.UUID, fi
 			}).Error
 	})
 	if err != nil {
-		log.Printf("gagal menyimpan chunks untuk dokumen %s: %v", docID, err)
-		_ = s.markIndexingFailed(ctx, docID, orgID, "Gagal menyimpan indeks dokumen ke database")
+		log.Printf("failed to store chunks for document %s: %v", docID, err)
+		_ = s.markIndexingFailed(ctx, docID, orgID, "Failed to persist document chunks to the database")
 	}
 }
 
@@ -102,5 +102,5 @@ func formatIndexingError(err error) string {
 	if errors.As(err, &valErr) && valErr.Message != "" {
 		return valErr.Message
 	}
-	return "Gagal mengekstrak dan mengindeks dokumen melalui layanan AI"
+	return "Failed to extract and index document text via the AI service"
 }

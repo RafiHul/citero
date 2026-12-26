@@ -14,8 +14,8 @@ import (
 )
 
 var (
-	ErrLLMNotConfigured  = errors.New("pengaturan LLM organisasi belum dikonfigurasi")
-	ErrUnsafeLLMBaseURL  = errors.New("base URL LLM organisasi diblokir oleh kebijakan keamanan jaringan")
+	ErrLLMNotConfigured = errors.New("organization LLM settings are not configured yet")
+	ErrUnsafeLLMBaseURL = errors.New("organization LLM Base URL is blocked by network security policy")
 )
 
 type HostResolver func(ctx context.Context, host string) ([]netip.Addr, error)

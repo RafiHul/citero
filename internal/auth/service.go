@@ -14,10 +14,10 @@ import (
 )
 
 var (
-	ErrSlugTaken          = errors.New("slug organisasi sudah digunakan")
-	ErrInvalidCredentials = errors.New("slug organisasi, email, atau password salah")
-	ErrAccountInactive    = errors.New("akun Anda telah dinonaktifkan, silakan hubungi Admin organisasi")
-	ErrNotFound           = errors.New("data tidak ditemukan")
+	ErrSlugTaken          = errors.New("organization slug is already taken")
+	ErrInvalidCredentials = errors.New("invalid organization slug, email, or password")
+	ErrAccountInactive    = errors.New("your account has been deactivated; please contact your organization Admin")
+	ErrNotFound           = errors.New("record not found")
 
 	slugRegex = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 )
@@ -75,16 +75,16 @@ func (s *Service) RegisterOrg(ctx context.Context, in RegisterOrgInput) (*AuthRe
 
 	fields := make(map[string]string)
 	if orgName == "" || len(orgName) > 150 {
-		fields["organization_name"] = "Nama organisasi wajib diisi (maksimal 150 karakter)"
+		fields["organization_name"] = "Organization name is required (maximum 150 characters)"
 	}
 	if len(orgSlug) < 3 || len(orgSlug) > 100 || !slugRegex.MatchString(orgSlug) {
-		fields["organization_slug"] = "Slug organisasi harus 3-100 karakter (huruf kecil, angka, dan tanda hubung)"
+		fields["organization_slug"] = "Organization slug must be 3–100 characters (lowercase letters, numbers, and single hyphens)"
 	}
 	if adminName == "" || len(adminName) > 150 {
-		fields["admin_name"] = "Nama admin wajib diisi (maksimal 150 karakter)"
+		fields["admin_name"] = "Admin name is required (maximum 150 characters)"
 	}
 	if !httpx.IsValidEmail(email) {
-		fields["email"] = "Format email tidak valid"
+		fields["email"] = "Enter a valid email address"
 	}
 	if pwMsg := httpx.ValidatePasswordStrength(password); pwMsg != "" {
 		fields["password"] = pwMsg
@@ -161,13 +161,13 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*AuthResponse, erro
 
 	fields := make(map[string]string)
 	if orgSlug == "" {
-		fields["organization_slug"] = "Slug organisasi wajib diisi"
+		fields["organization_slug"] = "Organization slug is required"
 	}
 	if email == "" {
-		fields["email"] = "Email wajib diisi"
+		fields["email"] = "Email is required"
 	}
 	if password == "" {
-		fields["password"] = "Password wajib diisi"
+		fields["password"] = "Password is required"
 	}
 	if len(fields) > 0 {
 		return nil, httpx.NewValidationFault(fields)

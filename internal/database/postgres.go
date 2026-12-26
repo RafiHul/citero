@@ -20,12 +20,12 @@ func Connect(databaseURL string, appEnv string) (*gorm.DB, error) {
 		Logger: logger.Default.LogMode(logLevel),
 	})
 	if err != nil {
-		return nil, fmt.Errorf("gagal membuka koneksi gorm: %w", err)
+		return nil, fmt.Errorf("failed to open GORM connection: %w", err)
 	}
 
 	sqlDB, err := db.DB()
 	if err != nil {
-		return nil, fmt.Errorf("gagal mengambil instance sql.DB: %w", err)
+		return nil, fmt.Errorf("failed to obtain sql.DB instance: %w", err)
 	}
 
 	sqlDB.SetMaxIdleConns(10)
@@ -36,7 +36,7 @@ func Connect(databaseURL string, appEnv string) (*gorm.DB, error) {
 	defer cancel()
 
 	if err := sqlDB.PingContext(ctx); err != nil {
-		return nil, fmt.Errorf("gagal ping database postgresql: %w", err)
+		return nil, fmt.Errorf("failed to ping PostgreSQL database: %w", err)
 	}
 
 	return db, nil

@@ -16,7 +16,7 @@ func TestErrorEnvelopeFormat(t *testing.T) {
 	r := gin.New()
 	r.Use(SecurityHeadersMiddleware(), CORSMiddleware([]string{"http://localhost:5173"}))
 	r.GET("/restricted", func(c *gin.Context) {
-		Forbidden(c, "Akses ditolak")
+		Forbidden(c, "Access denied")
 	})
 
 	req := httptest.NewRequest(http.MethodGet, "/restricted", nil)
@@ -38,7 +38,7 @@ func TestErrorEnvelopeFormat(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
 		t.Fatalf("failed to decode json: %v", err)
 	}
-	if env.Error.Code != CodeForbidden || env.Error.Message != "Akses ditolak" {
+	if env.Error.Code != CodeForbidden || env.Error.Message != "Access denied" {
 		t.Fatalf("unexpected error payload: %+v", env)
 	}
 }

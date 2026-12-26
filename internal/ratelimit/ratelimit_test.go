@@ -18,7 +18,7 @@ func TestRateLimitByIPAndByActor(t *testing.T) {
 	store := NewMemoryStore()
 
 	r := gin.New()
-	r.POST("/login", ByIP(store, "auth_login", 2, time.Minute, "Terlalu banyak percobaan login"), func(c *gin.Context) {
+	r.POST("/login", ByIP(store, "auth_login", 2, time.Minute, "Too many sign-in attempts"), func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"ok": true})
 	})
 
@@ -69,10 +69,10 @@ func TestByActorOrgQuotaIsolation(t *testing.T) {
 	}
 
 	r := gin.New()
-	r.POST("/org-a", injectActor(orgA), ByActorOrg(store, "embed_daily", 1, 24*time.Hour, "Kuota harian habis"), func(c *gin.Context) {
+	r.POST("/org-a", injectActor(orgA), ByActorOrg(store, "embed_daily", 1, 24*time.Hour, "Daily quota exceeded"), func(c *gin.Context) {
 		c.Status(http.StatusOK)
 	})
-	r.POST("/org-b", injectActor(orgB), ByActorOrg(store, "embed_daily", 1, 24*time.Hour, "Kuota harian habis"), func(c *gin.Context) {
+	r.POST("/org-b", injectActor(orgB), ByActorOrg(store, "embed_daily", 1, 24*time.Hour, "Daily quota exceeded"), func(c *gin.Context) {
 		c.Status(http.StatusOK)
 	})
 

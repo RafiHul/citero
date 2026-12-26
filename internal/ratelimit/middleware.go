@@ -28,7 +28,7 @@ func ByActorUser(store Store, scope string, limit int64, window time.Duration, m
 	return func(c *gin.Context) {
 		actor, ok := auth.GetActor(c)
 		if !ok {
-			httpx.Unauthorized(c, "Autentikasi diperlukan")
+			httpx.Unauthorized(c, "Authentication is required")
 			return
 		}
 		key := fmt.Sprintf("user:%s:%s", scope, actor.UserID.String())
@@ -40,7 +40,7 @@ func ByActorOrg(store Store, scope string, limit int64, window time.Duration, me
 	return func(c *gin.Context) {
 		actor, ok := auth.GetActor(c)
 		if !ok {
-			httpx.Unauthorized(c, "Autentikasi diperlukan")
+			httpx.Unauthorized(c, "Authentication is required")
 			return
 		}
 		key := fmt.Sprintf("org:%s:%s", scope, actor.OrgID.String())
@@ -63,8 +63,8 @@ func enforceLimit(
 
 	allowed, retryAfter, err := store.Allow(c.Request.Context(), key, limit, window)
 	if err != nil {
-		log.Printf("ratelimit store error pada key %q: %v", key, err)
-		httpx.Error(c, http.StatusServiceUnavailable, httpx.CodeInternalError, "Layanan proteksi trafik sedang tidak tersedia", nil)
+		log.Printf("ratelimit store error on key %q: %v", key, err)
+		httpx.Error(c, http.StatusServiceUnavailable, httpx.CodeInternalError, "Traffic protection service is temporarily unavailable", nil)
 		return
 	}
 

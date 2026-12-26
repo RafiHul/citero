@@ -56,13 +56,13 @@ func validateUpsertInput(ctx context.Context, in UpsertLLMSettingsInput, policy 
 		fields["base_url"] = urlErrMsg
 	}
 	if modelName == "" || len(modelName) > 150 {
-		fields["model_name"] = "Nama model wajib diisi (maksimal 150 karakter)"
+		fields["model_name"] = "Model name is required (maximum 150 characters)"
 	}
 	if temperature < 0.0 || temperature > 2.0 {
-		fields["temperature"] = "Temperature harus berada di rentang 0.0 hingga 2.0"
+		fields["temperature"] = "Temperature must be between 0.0 and 2.0"
 	}
 	if maxTokens < 64 || maxTokens > 16384 {
-		fields["max_tokens"] = "Max tokens harus berada di rentang 64 hingga 16384"
+		fields["max_tokens"] = "Max tokens must be between 64 and 16384"
 	}
 
 	if len(fields) > 0 {
@@ -80,23 +80,23 @@ func validateUpsertInput(ctx context.Context, in UpsertLLMSettingsInput, policy 
 
 func validateSafeLLMBaseURL(ctx context.Context, raw string, policy URLPolicy) string {
 	if raw == "" {
-		return "Base URL wajib diisi (contoh: https://openrouter.ai/api/v1)"
+		return "Base URL is required (for example https://openrouter.ai/api/v1)"
 	}
 
 	parsed, err := url.Parse(raw)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return "Base URL wajib berupa URL http/https yang valid"
+		return "Base URL must be a valid http:// or https:// URL"
 	}
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "Base URL tidak boleh menyertakan kredensial, query string, atau fragment"
+		return "Base URL must not include credentials, query strings, or URL fragments"
 	}
 	if policy.RequireHTTPS && parsed.Scheme != "https" {
-		return "Base URL wajib menggunakan HTTPS di environment production"
+		return "Base URL must use HTTPS in production"
 	}
 
 	host := strings.ToLower(strings.TrimSpace(parsed.Hostname()))
 	if host == "" {
-		return "Host pada Base URL tidak valid"
+		return "Invalid hostname in Base URL"
 	}
 
 	if policy.AllowPrivateHosts {
@@ -104,12 +104,12 @@ func validateSafeLLMBaseURL(ctx context.Context, raw string, policy URLPolicy) s
 	}
 
 	if isBlockedHostname(host) {
-		return "Base URL tidak boleh mengarah ke host lokal atau internal"
+		return "Base URL must not point to localhost or internal hosts"
 	}
 
 	if addr, parseErr := netip.ParseAddr(host); parseErr == nil {
 		if isBlockedIP(addr) {
-			return "Base URL tidak boleh mengarah ke alamat IP lokal, privat, atau metadata internal"
+			return "Base URL must not point to local, private, or internal metadata IP addresses"
 		}
 		return ""
 	}
@@ -122,11 +122,11 @@ func validateSafeLLMBaseURL(ctx context.Context, raw string, policy URLPolicy) s
 
 	ips, err := policy.ResolveHost(resolveCtx, host)
 	if err != nil || len(ips) == 0 {
-		return "Domain pada Base URL tidak dapat diverifikasi melalui DNS"
+		return "Base URL domain could not be verified via DNS"
 	}
 	for _, ip := range ips {
 		if isBlockedIP(ip) {
-			return "Domain pada Base URL mengarah ke alamat IP privat atau internal yang dilarang"
+			return "Base URL domain resolves to a forbidden private or internal IP address"
 		}
 	}
 
@@ -182,7 +182,7 @@ func findLLMSetting(db *gorm.DB, orgID uuid.UUID) (*OrganizationLLMSetting, erro
 
 func resolveEncryptedAPIKey(cipher *crypto.Cipher, existing *OrganizationLLMSetting, newRawKey string) (string, error) {
 	if existing == nil && newRawKey == "" {
-		return "", httpx.SingleFieldFault("api_key", "API Key wajib diisi saat pengaturan pertama kali")
+		return "", httpx.SingleFieldFault("api_key", "API key is required for initial LLM setup")
 	}
 	if newRawKey == "" {
 		return existing.APIKeyEncrypted, nil

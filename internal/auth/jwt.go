@@ -14,9 +14,9 @@ const (
 )
 
 var (
-	ErrInvalidJWTSecret = errors.New("jwt secret minimal 32 karakter")
-	ErrInvalidToken     = errors.New("token tidak valid atau sudah kedaluwarsa")
-	ErrInvalidRole      = errors.New("peran pengguna tidak valid")
+	ErrInvalidJWTSecret = errors.New("JWT secret must be at least 32 characters")
+	ErrInvalidToken     = errors.New("invalid or expired authentication token")
+	ErrInvalidRole      = errors.New("invalid user role")
 )
 
 type Claims struct {

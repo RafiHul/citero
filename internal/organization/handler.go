@@ -23,7 +23,7 @@ func NewHandler(svc OrganizationService) *Handler {
 func (h *Handler) ListDivisions(c *gin.Context) {
 	actor, ok := auth.GetActor(c)
 	if !ok {
-		httpx.Unauthorized(c, "Autentikasi diperlukan")
+		httpx.Unauthorized(c, "Authentication is required")
 		return
 	}
 
@@ -39,7 +39,7 @@ func (h *Handler) ListDivisions(c *gin.Context) {
 func (h *Handler) CreateDivision(c *gin.Context) {
 	actor, ok := auth.GetActor(c)
 	if !ok {
-		httpx.Unauthorized(c, "Autentikasi diperlukan")
+		httpx.Unauthorized(c, "Authentication is required")
 		return
 	}
 
@@ -53,9 +53,9 @@ func (h *Handler) CreateDivision(c *gin.Context) {
 		var valErr *httpx.ValidationFault
 		switch {
 		case errors.As(err, &valErr):
-			httpx.ValidationError(c, "Validasi input gagal", valErr.Fields)
+			httpx.ValidationError(c, "Input validation failed", valErr.Fields)
 		case errors.Is(err, ErrDivisionExists):
-			httpx.Conflict(c, err.Error(), map[string]string{"name": "sudah ada"})
+			httpx.Conflict(c, err.Error(), map[string]string{"name": "already exists"})
 		default:
 			httpx.InternalError(c, "")
 		}
@@ -68,18 +68,18 @@ func (h *Handler) CreateDivision(c *gin.Context) {
 func (h *Handler) ListUsers(c *gin.Context) {
 	actor, ok := auth.GetActor(c)
 	if !ok {
-		httpx.Unauthorized(c, "Autentikasi diperlukan")
+		httpx.Unauthorized(c, "Authentication is required")
 		return
 	}
 
 	page, err := parsePositiveIntQuery(c, "page", 1)
 	if err != nil {
-		httpx.BadRequest(c, "Parameter 'page' harus berupa angka bulat positif", nil)
+		httpx.BadRequest(c, "Query parameter 'page' must be a positive integer", nil)
 		return
 	}
 	limit, err := parsePositiveIntQuery(c, "limit", 20)
 	if err != nil {
-		httpx.BadRequest(c, "Parameter 'limit' harus berupa angka bulat positif", nil)
+		httpx.BadRequest(c, "Query parameter 'limit' must be a positive integer", nil)
 		return
 	}
 
@@ -95,7 +95,7 @@ func (h *Handler) ListUsers(c *gin.Context) {
 func (h *Handler) CreateUser(c *gin.Context) {
 	actor, ok := auth.GetActor(c)
 	if !ok {
-		httpx.Unauthorized(c, "Autentikasi diperlukan")
+		httpx.Unauthorized(c, "Authentication is required")
 		return
 	}
 
@@ -109,9 +109,9 @@ func (h *Handler) CreateUser(c *gin.Context) {
 		var valErr *httpx.ValidationFault
 		switch {
 		case errors.As(err, &valErr):
-			httpx.ValidationError(c, "Validasi input gagal", valErr.Fields)
+			httpx.ValidationError(c, "Input validation failed", valErr.Fields)
 		case errors.Is(err, ErrEmailExists):
-			httpx.Conflict(c, err.Error(), map[string]string{"email": "sudah terdaftar"})
+			httpx.Conflict(c, err.Error(), map[string]string{"email": "already registered"})
 		default:
 			httpx.InternalError(c, "")
 		}
@@ -124,13 +124,13 @@ func (h *Handler) CreateUser(c *gin.Context) {
 func (h *Handler) UpdateUser(c *gin.Context) {
 	actor, ok := auth.GetActor(c)
 	if !ok {
-		httpx.Unauthorized(c, "Autentikasi diperlukan")
+		httpx.Unauthorized(c, "Authentication is required")
 		return
 	}
 
 	targetID, err := uuid.Parse(c.Param("id"))
 	if err != nil || targetID == uuid.Nil {
-		httpx.BadRequest(c, "ID pengguna tidak valid", nil)
+		httpx.BadRequest(c, "Invalid user ID", nil)
 		return
 	}
 
@@ -144,9 +144,9 @@ func (h *Handler) UpdateUser(c *gin.Context) {
 		var valErr *httpx.ValidationFault
 		switch {
 		case errors.As(err, &valErr):
-			httpx.ValidationError(c, "Validasi input gagal", valErr.Fields)
+			httpx.ValidationError(c, "Input validation failed", valErr.Fields)
 		case errors.Is(err, ErrUserNotFound):
-			httpx.NotFound(c, "Pengguna tidak ditemukan")
+			httpx.NotFound(c, "User not found")
 		default:
 			httpx.InternalError(c, "")
 		}

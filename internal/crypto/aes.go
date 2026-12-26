@@ -14,10 +14,10 @@ import (
 const CurrentKeyVersion = "v1"
 
 var (
-	ErrInvalidKeyLength      = errors.New("kunci enkripsi AES-256 harus tepat 32 byte")
-	ErrEmptyPlaintext        = errors.New("plaintext tidak boleh kosong")
-	ErrInvalidCiphertext     = errors.New("ciphertext tidak valid atau rusak")
-	ErrUnsupportedKeyVersion = errors.New("versi kunci enkripsi tidak dikenali")
+	ErrInvalidKeyLength      = errors.New("AES-256 encryption key must be exactly 32 bytes")
+	ErrEmptyPlaintext        = errors.New("plaintext cannot be empty")
+	ErrInvalidCiphertext     = errors.New("invalid or corrupted ciphertext")
+	ErrUnsupportedKeyVersion = errors.New("unrecognized encryption key version")
 )
 
 type Cipher struct {
@@ -31,12 +31,12 @@ func NewCipher(key []byte) (*Cipher, error) {
 
 	block, err := aes.NewCipher(key)
 	if err != nil {
-		return nil, fmt.Errorf("gagal inisialisasi aes cipher: %w", err)
+		return nil, fmt.Errorf("failed to initialize AES cipher: %w", err)
 	}
 
 	gcm, err := cipher.NewGCM(block)
 	if err != nil {
-		return nil, fmt.Errorf("gagal inisialisasi aes-gcm: %w", err)
+		return nil, fmt.Errorf("failed to initialize AES-GCM: %w", err)
 	}
 
 	return &Cipher{gcm: gcm}, nil
@@ -49,7 +49,7 @@ func (c *Cipher) Encrypt(plaintext string) (string, error) {
 
 	nonce := make([]byte, c.gcm.NonceSize())
 	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
-		return "", fmt.Errorf("gagal membuat nonce acak: %w", err)
+		return "", fmt.Errorf("failed to generate random nonce: %w", err)
 	}
 
 	sealed := c.gcm.Seal(nonce, nonce, []byte(plaintext), nil)

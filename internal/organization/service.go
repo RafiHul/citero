@@ -11,9 +11,9 @@ import (
 )
 
 var (
-	ErrDivisionExists = errors.New("nama divisi sudah ada di organisasi ini")
-	ErrEmailExists    = errors.New("email sudah terdaftar di organisasi ini")
-	ErrUserNotFound   = errors.New("pengguna tidak ditemukan")
+	ErrDivisionExists = errors.New("a division with this name already exists in this organization")
+	ErrEmailExists    = errors.New("this email address is already registered in this organization")
+	ErrUserNotFound   = errors.New("user not found")
 )
 
 type OrganizationService interface {

@@ -42,7 +42,7 @@ type RedisStore struct {
 func NewRedisStore(ctx context.Context, redisURL string) (*RedisStore, error) {
 	opts, err := redis.ParseURL(redisURL)
 	if err != nil {
-		return nil, fmt.Errorf("gagal mem-parsing REDIS_URL: %w", err)
+		return nil, fmt.Errorf("failed to parse REDIS_URL: %w", err)
 	}
 
 	client := redis.NewClient(opts)
@@ -52,7 +52,7 @@ func NewRedisStore(ctx context.Context, redisURL string) (*RedisStore, error) {
 
 	if err := client.Ping(pingCtx).Err(); err != nil {
 		_ = client.Close()
-		return nil, fmt.Errorf("gagal terhubung ke Redis: %w", err)
+		return nil, fmt.Errorf("failed to connect to Redis: %w", err)
 	}
 
 	return &RedisStore{client: client}, nil
@@ -76,7 +76,7 @@ func (r *RedisStore) GetFailures(ctx context.Context, key string) (int64, time.D
 		return 0, 0, err
 	}
 	if len(res) != 2 {
-		return 0, 0, fmt.Errorf("respons lua redis tidak valid")
+		return 0, 0, fmt.Errorf("invalid Redis Lua script response")
 	}
 	return res[0], time.Duration(res[1]) * time.Millisecond, nil
 }
@@ -106,7 +106,7 @@ func (r *RedisStore) incrWindow(ctx context.Context, key string, window time.Dur
 		return 0, 0, err
 	}
 	if len(res) != 2 {
-		return 0, 0, fmt.Errorf("respons lua redis tidak valid")
+		return 0, 0, fmt.Errorf("invalid Redis Lua script response")
 	}
 	return res[0], time.Duration(res[1]) * time.Millisecond, nil
 }

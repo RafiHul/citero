@@ -21,7 +21,7 @@ func NewHandler(svc SettingsService) *Handler {
 func (h *Handler) GetLLM(c *gin.Context) {
 	actor, ok := auth.GetActor(c)
 	if !ok {
-		httpx.Unauthorized(c, "Autentikasi diperlukan")
+		httpx.Unauthorized(c, "Authentication is required")
 		return
 	}
 
@@ -37,7 +37,7 @@ func (h *Handler) GetLLM(c *gin.Context) {
 func (h *Handler) PutLLM(c *gin.Context) {
 	actor, ok := auth.GetActor(c)
 	if !ok {
-		httpx.Unauthorized(c, "Autentikasi diperlukan")
+		httpx.Unauthorized(c, "Authentication is required")
 		return
 	}
 
@@ -50,7 +50,7 @@ func (h *Handler) PutLLM(c *gin.Context) {
 	if err != nil {
 		var valErr *httpx.ValidationFault
 		if errors.As(err, &valErr) {
-			httpx.ValidationError(c, "Validasi input gagal", valErr.Fields)
+			httpx.ValidationError(c, "Input validation failed", valErr.Fields)
 			return
 		}
 		httpx.InternalError(c, "")

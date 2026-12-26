@@ -7,8 +7,8 @@ import (
 )
 
 var (
-	ErrEmptyPassword   = errors.New("password tidak boleh kosong")
-	ErrPasswordTooLong = errors.New("password maksimal 72 byte")
+	ErrEmptyPassword   = errors.New("password cannot be empty")
+	ErrPasswordTooLong = errors.New("password must not exceed 72 bytes")
 
 	dummyPasswordHash []byte
 )

@@ -35,7 +35,7 @@ func (s *Service) ListDivisions(ctx context.Context, orgID uuid.UUID) ([]Divisio
 func (s *Service) CreateDivision(ctx context.Context, orgID uuid.UUID, in CreateDivisionInput) (*DivisionItemDTO, error) {
 	name := strings.TrimSpace(in.Name)
 	if name == "" || len(name) > 100 {
-		return nil, httpx.SingleFieldFault("name", "Nama divisi wajib diisi (maksimal 100 karakter)")
+		return nil, httpx.SingleFieldFault("name", "Division name is required (maximum 100 characters)")
 	}
 
 	div := auth.Division{

@@ -28,37 +28,37 @@ import (
 func main() {
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatalf("gagal memuat konfigurasi: %v", err)
+		log.Fatalf("failed to load configuration: %v", err)
 	}
 
 	db, err := database.Connect(cfg.DatabaseURL, cfg.AppEnv)
 	if err != nil {
-		log.Fatalf("gagal terhubung ke database: %v", err)
+		log.Fatalf("failed to connect to database: %v", err)
 	}
 	defer func() {
 		if err := database.Close(db); err != nil {
-			log.Printf("gagal menutup koneksi database: %v", err)
+			log.Printf("failed to close database connection: %v", err)
 		}
 	}()
 
 	rateStore, err := ratelimit.NewRedisStore(context.Background(), cfg.RedisURL)
 	if err != nil {
-		log.Fatalf("gagal terhubung ke Redis: %v", err)
+		log.Fatalf("failed to connect to Redis: %v", err)
 	}
 	defer func() {
 		if err := rateStore.Close(); err != nil {
-			log.Printf("gagal menutup koneksi Redis: %v", err)
+			log.Printf("failed to close Redis connection: %v", err)
 		}
 	}()
 
 	jwtMgr, err := auth.NewJWTManager(cfg.JWTSecret, time.Duration(cfg.JWTTTLHours)*time.Hour)
 	if err != nil {
-		log.Fatalf("gagal inisialisasi JWT manager: %v", err)
+		log.Fatalf("failed to initialize JWT manager: %v", err)
 	}
 
 	cipher, err := crypto.NewCipher(cfg.AppEncryptionKey)
 	if err != nil {
-		log.Fatalf("gagal inisialisasi AES cipher: %v", err)
+		log.Fatalf("failed to initialize AES cipher: %v", err)
 	}
 
 	s3Store, err := storage.NewS3Storage(context.Background(), storage.S3Options{
@@ -70,12 +70,12 @@ func main() {
 		UsePathStyle:    cfg.S3UsePathStyle,
 	})
 	if err != nil {
-		log.Fatalf("gagal inisialisasi S3 storage: %v", err)
+		log.Fatalf("failed to initialize S3 storage: %v", err)
 	}
 
 	var ai aiclient.Client
 	if cfg.AIMockMode {
-		log.Println("AI_MOCK_MODE=true: menggunakan MockClient untuk layanan AI")
+		log.Println("AI_MOCK_MODE=true: using MockClient for AI service")
 		ai = aiclient.NewMockClient()
 	} else {
 		ai = aiclient.NewHTTPClient(cfg.AIServiceURL, cfg.InternalAPIKey)
@@ -110,7 +110,7 @@ func main() {
 
 	r := gin.New()
 	if err := r.SetTrustedProxies(cfg.TrustedProxies); err != nil {
-		log.Fatalf("konfigurasi TRUSTED_PROXIES tidak valid: %v", err)
+		log.Fatalf("invalid TRUSTED_PROXIES configuration: %v", err)
 	}
 	r.Use(
 		gin.Logger(),
@@ -121,7 +121,7 @@ func main() {
 	)
 
 	r.NoRoute(func(c *gin.Context) {
-		httpx.NotFound(c, "Endpoint tidak ditemukan")
+		httpx.NotFound(c, "Endpoint not found")
 	})
 
 	r.GET("/health", func(c *gin.Context) {
@@ -129,11 +129,11 @@ func main() {
 		defer cancel()
 
 		if err := database.Ping(ctx, db); err != nil {
-			httpx.Error(c, http.StatusServiceUnavailable, httpx.CodeInternalError, "Database tidak dapat dijangkau", nil)
+			httpx.Error(c, http.StatusServiceUnavailable, httpx.CodeInternalError, "Database is unreachable", nil)
 			return
 		}
 		if err := rateStore.Ping(ctx); err != nil {
-			httpx.Error(c, http.StatusServiceUnavailable, httpx.CodeInternalError, "Redis tidak dapat dijangkau", nil)
+			httpx.Error(c, http.StatusServiceUnavailable, httpx.CodeInternalError, "Redis is unreachable", nil)
 			return
 		}
 
@@ -149,28 +149,28 @@ func main() {
 		"auth_public",
 		cfg.RLAuthIPPerMin,
 		time.Minute,
-		"Terlalu banyak permintaan autentikasi dari alamat IP Anda. Silakan tunggu sebentar.",
+		"Too many authentication requests from your IP address. Please wait a moment.",
 	)
 	chatUserLimiter := ratelimit.ByActorUser(
 		rateStore,
 		"chat_ask",
 		cfg.RLChatUserPerMin,
 		time.Minute,
-		"Batas pertanyaan per menit tercapai. Silakan tunggu beberapa detik.",
+		"Per-minute question limit reached. Please wait a few seconds.",
 	)
 	uploadOrgLimiter := ratelimit.ByActorOrg(
 		rateStore,
 		"doc_upload",
 		cfg.RLUploadOrgPerMin,
 		time.Minute,
-		"Batas unggah dokumen per menit untuk organisasi Anda tercapai.",
+		"Per-minute document upload limit reached for your organization.",
 	)
 	embedDailyOrgQuota := ratelimit.ByActorOrg(
 		rateStore,
 		"embed_daily",
 		cfg.RLEmbedOrgPerDay,
 		24*time.Hour,
-		"Kuota pemrosesan AI harian organisasi Anda telah habis.",
+		"Your organization has reached its daily AI processing quota.",
 	)
 
 	v1 := r.Group("/api/v1")
@@ -223,20 +223,20 @@ func main() {
 	defer stop()
 
 	go func() {
-		log.Printf("citero-api berjalan di port :%s (env=%s)", cfg.Port, cfg.AppEnv)
+		log.Printf("citero-api listening on port :%s (env=%s)", cfg.Port, cfg.AppEnv)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Fatalf("server berhenti dengan error: %v", err)
+			log.Fatalf("server stopped with error: %v", err)
 		}
 	}()
 
 	<-ctx.Done()
-	log.Println("menerima sinyal berhenti, menutup server...")
+	log.Println("received shutdown signal, stopping server...")
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	if err := srv.Shutdown(shutdownCtx); err != nil {
-		log.Printf("gagal melakukan graceful shutdown: %v", err)
+		log.Printf("graceful shutdown failed: %v", err)
 	}
 	docSvc.WaitIndexingJobs()
 }

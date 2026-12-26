@@ -17,7 +17,7 @@ func NewMockClient() *MockClient {
 
 func (m *MockClient) Ingest(_ context.Context, fileName string, fileType string, fileBytes []byte) ([]IngestChunk, error) {
 	if len(fileBytes) == 0 {
-		return nil, &IngestValidationError{Message: "File kosong atau tidak memiliki teks"}
+		return nil, &IngestValidationError{Message: "File is empty or contains no readable text"}
 	}
 
 	var rawTexts []string
@@ -28,16 +28,16 @@ func (m *MockClient) Ingest(_ context.Context, fileName string, fileType string,
 	case "txt", "md":
 		text := strings.TrimSpace(string(fileBytes))
 		if text == "" {
-			return nil, &IngestValidationError{Message: "Dokumen teks tidak memiliki isi"}
+			return nil, &IngestValidationError{Message: "Text document contains no content"}
 		}
 		rawTexts = splitByMaxChars(text, 2000)
-		sec := "Bagian Utama"
+		sec := "Main Section"
 		sectionTitle = &sec
 	default:
 		p := 1
 		pageNum = &p
 		rawTexts = []string{
-			fmt.Sprintf("Isi simulasi (mock) dari dokumen %s (%s). Gunakan teks atau markdown untuk pengujian konten penuh di mode mock.", fileName, fileType),
+			fmt.Sprintf("Simulated mock excerpt from document %s (%s). Upload plain text or Markdown for full content testing in mock mode.", fileName, fileType),
 		}
 	}
 
@@ -89,7 +89,7 @@ func (m *MockClient) Ask(_ context.Context, in AskInput) (*AskOutput, error) {
 	if len(in.Chunks) == 0 {
 		return &AskOutput{
 			IsGrounded: false,
-			Answer:     "Maaf, saya tidak menemukan informasi mengenai hal tersebut di dokumen SOP yang dapat Anda akses. Silakan konfirmasi ke Manajer atau PIC divisi terkait.",
+			Answer:     "I could not find any information about that in the SOP documents you are authorized to access. Please confirm directly with your division manager or PIC.",
 			Citations:  []AskCitation{},
 		}, nil
 	}
@@ -101,7 +101,7 @@ func (m *MockClient) Ask(_ context.Context, in AskInput) (*AskOutput, error) {
 	}
 
 	answer := fmt.Sprintf(
-		"[Mock Copilot] Berdasarkan %s (%s), berikut informasi terkait pertanyaan Anda:\n\n%s",
+		"[Mock Copilot] Based on %s (%s), here is the relevant procedure for your question:\n\n%s",
 		top.DocumentTitle,
 		top.Version,
 		quote,

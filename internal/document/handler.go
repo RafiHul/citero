@@ -32,18 +32,18 @@ func NewHandler(svc DocumentService, maxUploadMB int64) *Handler {
 func (h *Handler) ListDocuments(c *gin.Context) {
 	actor, ok := auth.GetActor(c)
 	if !ok {
-		httpx.Unauthorized(c, "Autentikasi diperlukan")
+		httpx.Unauthorized(c, "Authentication is required")
 		return
 	}
 
 	page, err := parsePositiveIntQuery(c, "page", 1)
 	if err != nil {
-		httpx.BadRequest(c, "Parameter 'page' harus berupa angka bulat positif", nil)
+		httpx.BadRequest(c, "Query parameter 'page' must be a positive integer", nil)
 		return
 	}
 	limit, err := parsePositiveIntQuery(c, "limit", 20)
 	if err != nil {
-		httpx.BadRequest(c, "Parameter 'limit' harus berupa angka bulat positif", nil)
+		httpx.BadRequest(c, "Query parameter 'limit' must be a positive integer", nil)
 		return
 	}
 
@@ -57,7 +57,7 @@ func (h *Handler) ListDocuments(c *gin.Context) {
 	if err != nil {
 		var valErr *httpx.ValidationFault
 		if errors.As(err, &valErr) {
-			httpx.ValidationError(c, "Parameter filter tidak valid", valErr.Fields)
+			httpx.ValidationError(c, "Invalid filter parameters", valErr.Fields)
 			return
 		}
 		httpx.InternalError(c, "")
@@ -70,7 +70,7 @@ func (h *Handler) ListDocuments(c *gin.Context) {
 func (h *Handler) UploadDocument(c *gin.Context) {
 	actor, ok := auth.GetActor(c)
 	if !ok {
-		httpx.Unauthorized(c, "Autentikasi diperlukan")
+		httpx.Unauthorized(c, "Authentication is required")
 		return
 	}
 
@@ -81,20 +81,20 @@ func (h *Handler) UploadDocument(c *gin.Context) {
 	if err != nil {
 		var maxBytesErr *http.MaxBytesError
 		if errors.As(err, &maxBytesErr) {
-			httpx.ValidationError(c, "Ukuran file terlalu besar", map[string]string{
-				"file": fmt.Sprintf("Ukuran file melebihi batas maksimal %d MB", h.maxUploadMB),
+			httpx.ValidationError(c, "Uploaded file is too large", map[string]string{
+				"file": fmt.Sprintf("File size exceeds the %d MB maximum limit", h.maxUploadMB),
 			})
 			return
 		}
-		httpx.ValidationError(c, "File dokumen wajib diunggah", map[string]string{
-			"file": "Field 'file' wajib disertakan pada multipart/form-data",
+		httpx.ValidationError(c, "Document file is required", map[string]string{
+			"file": "Multipart field 'file' is required",
 		})
 		return
 	}
 
 	opened, err := fileHeader.Open()
 	if err != nil {
-		httpx.BadRequest(c, "Gagal membaca file yang diunggah", nil)
+		httpx.BadRequest(c, "Failed to read uploaded file", nil)
 		return
 	}
 	defer opened.Close()
@@ -103,12 +103,12 @@ func (h *Handler) UploadDocument(c *gin.Context) {
 	if err != nil {
 		var maxBytesErr *http.MaxBytesError
 		if errors.As(err, &maxBytesErr) {
-			httpx.ValidationError(c, "Ukuran file terlalu besar", map[string]string{
-				"file": fmt.Sprintf("Ukuran file melebihi batas maksimal %d MB", h.maxUploadMB),
+			httpx.ValidationError(c, "Uploaded file is too large", map[string]string{
+				"file": fmt.Sprintf("File size exceeds the %d MB maximum limit", h.maxUploadMB),
 			})
 			return
 		}
-		httpx.BadRequest(c, "Gagal membaca isi file", nil)
+		httpx.BadRequest(c, "Failed to read uploaded file content", nil)
 		return
 	}
 
@@ -125,10 +125,10 @@ func (h *Handler) UploadDocument(c *gin.Context) {
 	if err != nil {
 		var valErr *httpx.ValidationFault
 		if errors.As(err, &valErr) {
-			httpx.ValidationError(c, "Validasi dokumen gagal", valErr.Fields)
+			httpx.ValidationError(c, "Document validation failed", valErr.Fields)
 			return
 		}
-		httpx.InternalError(c, "Gagal mengunggah dan menyimpan dokumen")
+		httpx.InternalError(c, "Failed to upload and store document")
 		return
 	}
 
@@ -138,13 +138,13 @@ func (h *Handler) UploadDocument(c *gin.Context) {
 func (h *Handler) UpdateDocument(c *gin.Context) {
 	actor, ok := auth.GetActor(c)
 	if !ok {
-		httpx.Unauthorized(c, "Autentikasi diperlukan")
+		httpx.Unauthorized(c, "Authentication is required")
 		return
 	}
 
 	docID, err := uuid.Parse(c.Param("id"))
 	if err != nil || docID == uuid.Nil {
-		httpx.BadRequest(c, "ID dokumen tidak valid", nil)
+		httpx.BadRequest(c, "Invalid document ID", nil)
 		return
 	}
 
@@ -158,9 +158,9 @@ func (h *Handler) UpdateDocument(c *gin.Context) {
 		var valErr *httpx.ValidationFault
 		switch {
 		case errors.As(err, &valErr):
-			httpx.ValidationError(c, "Validasi input gagal", valErr.Fields)
+			httpx.ValidationError(c, "Input validation failed", valErr.Fields)
 		case errors.Is(err, ErrDocumentNotFound):
-			httpx.NotFound(c, "Dokumen tidak ditemukan")
+			httpx.NotFound(c, "Document not found")
 		default:
 			httpx.InternalError(c, "")
 		}
@@ -173,19 +173,19 @@ func (h *Handler) UpdateDocument(c *gin.Context) {
 func (h *Handler) DeleteDocument(c *gin.Context) {
 	actor, ok := auth.GetActor(c)
 	if !ok {
-		httpx.Unauthorized(c, "Autentikasi diperlukan")
+		httpx.Unauthorized(c, "Authentication is required")
 		return
 	}
 
 	docID, err := uuid.Parse(c.Param("id"))
 	if err != nil || docID == uuid.Nil {
-		httpx.BadRequest(c, "ID dokumen tidak valid", nil)
+		httpx.BadRequest(c, "Invalid document ID", nil)
 		return
 	}
 
 	if err := h.svc.DeleteDocument(c.Request.Context(), actor.OrgID, docID); err != nil {
 		if errors.Is(err, ErrDocumentNotFound) {
-			httpx.NotFound(c, "Dokumen tidak ditemukan")
+			httpx.NotFound(c, "Document not found")
 			return
 		}
 		httpx.InternalError(c, "")

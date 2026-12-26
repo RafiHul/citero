@@ -33,7 +33,7 @@ func TestHTTPClientEndpointsAndAuthHeader(t *testing.T) {
 			_ = r.ParseMultipartForm(10 << 20)
 			if r.FormValue("file_type") == "pdf-scan" {
 				w.WriteHeader(http.StatusUnprocessableEntity)
-				_ = json.NewEncoder(w).Encode(map[string]string{"message": "PDF tidak memiliki lapisan teks"})
+				_ = json.NewEncoder(w).Encode(map[string]string{"message": "PDF does not contain a readable text layer"})
 				return
 			}
 			vec := make([]float32, EmbeddingDimensions)
@@ -77,7 +77,7 @@ func TestHTTPClientEndpointsAndAuthHeader(t *testing.T) {
 
 	_, err = client.Ingest(context.Background(), "scan.pdf", "pdf-scan", []byte("dummy"))
 	var valErr *IngestValidationError
-	if !errors.As(err, &valErr) || valErr.Message != "PDF tidak memiliki lapisan teks" {
+	if !errors.As(err, &valErr) || valErr.Message != "PDF does not contain a readable text layer" {
 		t.Fatalf("expected IngestValidationError, got %v", err)
 	}
 

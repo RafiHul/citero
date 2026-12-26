@@ -55,7 +55,7 @@ func TestDefenseInDepthCitationVerification(t *testing.T) {
 	if citations[0].ChunkID != chunkID1 || citations[0].DocumentID != docID1 {
 		t.Fatalf("unexpected citation IDs: %+v", citations[0])
 	}
-	if citations[0].Label != "SOP Layanan Pasien v2.0 • Hal. 4" {
+	if citations[0].Label != "SOP Layanan Pasien v2.0 • Page 4" {
 		t.Fatalf("unexpected citation label: %q", citations[0].Label)
 	}
 	if ans != "Refund adalah 50% untuk pembatalan H-1." {

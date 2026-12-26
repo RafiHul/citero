@@ -123,7 +123,7 @@ func Load() (*Config, error) {
 	if v := strings.TrimSpace(os.Getenv("RAG_SIMILARITY_THRESHOLD")); v != "" {
 		threshold, parseErr := strconv.ParseFloat(v, 64)
 		if parseErr != nil || threshold < 0 || threshold > 1 {
-			return nil, fmt.Errorf("RAG_SIMILARITY_THRESHOLD harus di antara 0.0 dan 1.0: %q", v)
+			return nil, fmt.Errorf("RAG_SIMILARITY_THRESHOLD must be between 0.0 and 1.0: %q", v)
 		}
 		cfg.RAGSimilarityThreshold = threshold
 	}
@@ -143,48 +143,48 @@ func Load() (*Config, error) {
 
 func (c *Config) validate() error {
 	if c.DatabaseURL == "" {
-		return errors.New("DATABASE_URL wajib diisi")
+		return errors.New("DATABASE_URL is required")
 	}
 	if _, err := redis.ParseURL(c.RedisURL); err != nil {
-		return fmt.Errorf("REDIS_URL tidak valid: %w", err)
+		return fmt.Errorf("invalid REDIS_URL: %w", err)
 	}
 	if len(c.JWTSecret) < 32 {
-		return errors.New("JWT_SECRET wajib diisi minimal 32 karakter")
+		return errors.New("JWT_SECRET must be at least 32 characters")
 	}
 	if c.S3Region == "" {
-		return errors.New("S3_REGION wajib diisi")
+		return errors.New("S3_REGION is required")
 	}
 	if c.S3Bucket == "" {
-		return errors.New("S3_BUCKET wajib diisi")
+		return errors.New("S3_BUCKET is required")
 	}
 	if c.S3AccessKeyID == "" {
-		return errors.New("S3_ACCESS_KEY_ID wajib diisi")
+		return errors.New("S3_ACCESS_KEY_ID is required")
 	}
 	if c.S3SecretAccessKey == "" {
-		return errors.New("S3_SECRET_ACCESS_KEY wajib diisi")
+		return errors.New("S3_SECRET_ACCESS_KEY is required")
 	}
 	if !c.AIMockMode && c.InternalAPIKey == "" {
-		return errors.New("INTERNAL_API_KEY wajib diisi ketika AI_MOCK_MODE=false")
+		return errors.New("INTERNAL_API_KEY is required when AI_MOCK_MODE=false")
 	}
 
 	if c.AppEnv == "production" {
 		if c.AllowPrivateLLMURLs {
-			return errors.New("ALLOW_PRIVATE_LLM_URLS tidak boleh diaktifkan di environment production")
+			return errors.New("ALLOW_PRIVATE_LLM_URLS must not be enabled in production")
 		}
 		if c.AIMockMode {
-			return errors.New("AI_MOCK_MODE tidak boleh diaktifkan di environment production")
+			return errors.New("AI_MOCK_MODE must not be enabled in production")
 		}
 		if isPlaceholderSecret(c.JWTSecret) {
-			return errors.New("JWT_SECRET masih menggunakan nilai contoh/placeholder yang tidak aman untuk production")
+			return errors.New("JWT_SECRET uses an insecure placeholder value in production")
 		}
 		if isWeakOrExampleEncryptionKey(c.rawEncryptionKey, c.AppEncryptionKey) {
-			return errors.New("APP_ENCRYPTION_KEY masih menggunakan kunci contoh/lemah yang tidak aman untuk production")
+			return errors.New("APP_ENCRYPTION_KEY uses an insecure example or weak key in production")
 		}
 		if isPlaceholderSecret(c.InternalAPIKey) || len(c.InternalAPIKey) < 24 {
-			return errors.New("INTERNAL_API_KEY wajib menggunakan secret acak minimal 24 karakter di production")
+			return errors.New("INTERNAL_API_KEY must be a random secret of at least 24 characters in production")
 		}
 		if isPlaceholderSecret(c.S3AccessKeyID) || isPlaceholderSecret(c.S3SecretAccessKey) {
-			return errors.New("kredensial S3 masih menggunakan nilai contoh/placeholder di production")
+			return errors.New("S3 credentials use placeholder values in production")
 		}
 	}
 
@@ -218,7 +218,7 @@ func isWeakOrExampleEncryptionKey(raw string, decoded []byte) bool {
 
 func parseEncryptionKey(raw string) ([]byte, error) {
 	if raw == "" {
-		return nil, errors.New("APP_ENCRYPTION_KEY wajib diisi (32 karakter ASCII atau 64 karakter hex)")
+		return nil, errors.New("APP_ENCRYPTION_KEY is required (32 ASCII characters or 64 hex characters)")
 	}
 	if len(raw) == 64 {
 		decoded, err := hex.DecodeString(raw)
@@ -229,7 +229,7 @@ func parseEncryptionKey(raw string) ([]byte, error) {
 	if len(raw) == 32 {
 		return []byte(raw), nil
 	}
-	return nil, fmt.Errorf("APP_ENCRYPTION_KEY harus tepat 32 byte (saat ini %d karakter)", len(raw))
+	return nil, fmt.Errorf("APP_ENCRYPTION_KEY must decode to exactly 32 bytes (got %d characters)", len(raw))
 }
 
 func parsePositiveIntEnv(key string, fallback int) (int, error) {
@@ -239,7 +239,7 @@ func parsePositiveIntEnv(key string, fallback int) (int, error) {
 	}
 	v, err := strconv.Atoi(raw)
 	if err != nil || v <= 0 {
-		return 0, fmt.Errorf("%s tidak valid: %q", key, raw)
+		return 0, fmt.Errorf("invalid %s: %q", key, raw)
 	}
 	return v, nil
 }
@@ -251,7 +251,7 @@ func parsePositiveInt64Env(key string, fallback int64) (int64, error) {
 	}
 	v, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || v <= 0 {
-		return 0, fmt.Errorf("%s tidak valid: %q", key, raw)
+		return 0, fmt.Errorf("invalid %s: %q", key, raw)
 	}
 	return v, nil
 }
@@ -263,7 +263,7 @@ func parseBoolEnv(key string, fallback bool) (bool, error) {
 	}
 	v, err := strconv.ParseBool(raw)
 	if err != nil {
-		return false, fmt.Errorf("%s tidak valid: %q", key, raw)
+		return false, fmt.Errorf("invalid %s: %q", key, raw)
 	}
 	return v, nil
 }

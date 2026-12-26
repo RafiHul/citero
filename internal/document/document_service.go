@@ -102,7 +102,7 @@ func (s *Service) UploadDocument(ctx context.Context, actor *auth.Actor, in Uplo
 
 	if err := s.db.WithContext(ctx).Create(&doc).Error; err != nil {
 		if delErr := s.storage.Delete(context.Background(), s3Key); delErr != nil {
-			log.Printf("gagal rollback objek S3 %s: %v", s3Key, delErr)
+			log.Printf("failed to roll back S3 object %s: %v", s3Key, delErr)
 		}
 		return nil, err
 	}
@@ -168,7 +168,7 @@ func (s *Service) DeleteDocument(ctx context.Context, orgID, docID uuid.UUID) er
 	}
 
 	if err := s.storage.Delete(ctx, doc.StoragePath); err != nil {
-		log.Printf("peringatan: dokumen %s terhapus dari DB namun gagal menghapus objek S3 %s: %v", docID, doc.StoragePath, err)
+		log.Printf("warning: document %s deleted from DB but failed to delete S3 object %s: %v", docID, doc.StoragePath, err)
 	}
 
 	return nil

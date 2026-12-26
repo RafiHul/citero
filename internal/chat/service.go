@@ -13,8 +13,8 @@ import (
 )
 
 var (
-	ErrSessionNotFound = errors.New("sesi percakapan tidak ditemukan")
-	ErrChunkNotFound   = errors.New("potongan dokumen tidak ditemukan")
+	ErrSessionNotFound = errors.New("chat session not found")
+	ErrChunkNotFound   = errors.New("document chunk not found")
 )
 
 type LLMConfigProvider interface {

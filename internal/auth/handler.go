@@ -42,9 +42,9 @@ func (h *Handler) RegisterOrg(c *gin.Context) {
 		var valErr *httpx.ValidationFault
 		switch {
 		case errors.As(err, &valErr):
-			httpx.ValidationError(c, "Validasi input gagal", valErr.Fields)
+			httpx.ValidationError(c, "Input validation failed", valErr.Fields)
 		case errors.Is(err, ErrSlugTaken):
-			httpx.Conflict(c, "Slug organisasi sudah digunakan", map[string]string{"organization_slug": "sudah terdaftar"})
+			httpx.Conflict(c, "Organization slug is already taken", map[string]string{"organization_slug": "already registered"})
 		default:
 			httpx.InternalError(c, "")
 		}
@@ -67,13 +67,13 @@ func (h *Handler) Login(c *gin.Context) {
 		locked, retrySec, guardErr := h.loginGuard.Check(ctx, clientIP, req.OrganizationSlug, req.Email)
 		if guardErr != nil {
 			log.Printf("login guard check error: %v", guardErr)
-			httpx.Error(c, http.StatusServiceUnavailable, httpx.CodeInternalError, "Layanan proteksi login sedang tidak tersedia", nil)
+			httpx.Error(c, http.StatusServiceUnavailable, httpx.CodeInternalError, "Sign-in protection service is temporarily unavailable", nil)
 			return
 		}
 		if locked {
 			httpx.TooManyRequests(
 				c,
-				"Terlalu banyak percobaan login gagal. Akun dikunci sementara demi keamanan.",
+				"Too many failed sign-in attempts. Access is temporarily locked for security.",
 				retrySec,
 			)
 			return
@@ -85,14 +85,14 @@ func (h *Handler) Login(c *gin.Context) {
 		var valErr *httpx.ValidationFault
 		switch {
 		case errors.As(err, &valErr):
-			httpx.ValidationError(c, "Validasi input gagal", valErr.Fields)
+			httpx.ValidationError(c, "Input validation failed", valErr.Fields)
 		case errors.Is(err, ErrInvalidCredentials), errors.Is(err, ErrAccountInactive):
 			if h.loginGuard != nil {
 				if recErr := h.loginGuard.RecordFailure(ctx, clientIP, req.OrganizationSlug, req.Email); recErr != nil {
 					log.Printf("login guard record failure error: %v", recErr)
 				}
 			}
-			httpx.Unauthorized(c, "Slug organisasi, email, atau password salah")
+			httpx.Unauthorized(c, "Invalid organization slug, email, or password")
 		default:
 			httpx.InternalError(c, "")
 		}
@@ -111,14 +111,14 @@ func (h *Handler) Login(c *gin.Context) {
 func (h *Handler) Me(c *gin.Context) {
 	actor, ok := GetActor(c)
 	if !ok {
-		httpx.Unauthorized(c, "Autentikasi diperlukan")
+		httpx.Unauthorized(c, "Authentication is required")
 		return
 	}
 
 	resp, err := h.svc.GetMe(c.Request.Context(), actor)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
-			httpx.NotFound(c, "Data pengguna atau organisasi tidak ditemukan")
+			httpx.NotFound(c, "User or organization record not found")
 			return
 		}
 		httpx.InternalError(c, "")

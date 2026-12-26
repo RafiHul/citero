@@ -61,11 +61,11 @@ func (c *HTTPClient) Ingest(ctx context.Context, fileName string, fileType strin
 
 	respBytes, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("%w: gagal membaca respons ingest", ErrServiceUnavailable)
+		return nil, fmt.Errorf("%w: failed to read ingest response", ErrServiceUnavailable)
 	}
 
 	if resp.StatusCode == http.StatusUnprocessableEntity {
-		return nil, &IngestValidationError{Message: extractErrorMessage(respBytes, "Dokumen tidak dapat diekstrak")}
+		return nil, &IngestValidationError{Message: extractErrorMessage(respBytes, "Document text could not be extracted")}
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%w: status %d", ErrServiceUnavailable, resp.StatusCode)
@@ -75,14 +75,14 @@ func (c *HTTPClient) Ingest(ctx context.Context, fileName string, fileType strin
 		Chunks []IngestChunk `json:"chunks"`
 	}
 	if err := json.Unmarshal(respBytes, &parsed); err != nil {
-		return nil, fmt.Errorf("%w: respons JSON tidak valid", ErrServiceUnavailable)
+		return nil, fmt.Errorf("%w: invalid JSON response", ErrServiceUnavailable)
 	}
 	if len(parsed.Chunks) == 0 {
-		return nil, &IngestValidationError{Message: "Dokumen tidak menghasilkan potongan teks yang dapat diindeks"}
+		return nil, &IngestValidationError{Message: "Document did not produce any indexable text chunks"}
 	}
 	for _, ch := range parsed.Chunks {
 		if len(ch.Embedding) != EmbeddingDimensions {
-			return nil, fmt.Errorf("%w: dimensi embedding %d tidak sesuai (%d)", ErrServiceUnavailable, len(ch.Embedding), EmbeddingDimensions)
+			return nil, fmt.Errorf("%w: embedding dimension %d does not match expected %d", ErrServiceUnavailable, len(ch.Embedding), EmbeddingDimensions)
 		}
 	}
 
@@ -116,10 +116,10 @@ func (c *HTTPClient) Embed(ctx context.Context, text string) ([]float32, error) 
 		Embedding []float32 `json:"embedding"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&parsed); err != nil {
-		return nil, fmt.Errorf("%w: gagal decode embedding", ErrServiceUnavailable)
+		return nil, fmt.Errorf("%w: failed to decode embedding response", ErrServiceUnavailable)
 	}
 	if len(parsed.Embedding) != EmbeddingDimensions {
-		return nil, fmt.Errorf("%w: dimensi embedding %d tidak sesuai (%d)", ErrServiceUnavailable, len(parsed.Embedding), EmbeddingDimensions)
+		return nil, fmt.Errorf("%w: embedding dimension %d does not match expected %d", ErrServiceUnavailable, len(parsed.Embedding), EmbeddingDimensions)
 	}
 
 	return parsed.Embedding, nil
@@ -150,7 +150,7 @@ func (c *HTTPClient) Ask(ctx context.Context, in AskInput) (*AskOutput, error) {
 
 	var out AskOutput
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return nil, fmt.Errorf("%w: gagal decode respons ask", ErrServiceUnavailable)
+		return nil, fmt.Errorf("%w: failed to decode ask response", ErrServiceUnavailable)
 	}
 
 	return &out, nil

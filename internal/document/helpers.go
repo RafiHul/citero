@@ -41,19 +41,19 @@ func validateListFilter(in ListDocumentsFilter) (*cleanListFilter, error) {
 
 	status := strings.TrimSpace(in.Status)
 	if status != "" && !isValidStatus(status) {
-		fields["status"] = "Status filter harus 'draft' atau 'published'"
+		fields["status"] = "Status filter must be 'draft' or 'published'"
 	}
 
 	access := strings.TrimSpace(in.AccessLevel)
 	if access != "" && !isValidAccessLevel(access) {
-		fields["access_level"] = "Filter access_level tidak valid"
+		fields["access_level"] = "Invalid access_level filter"
 	}
 
 	var divID *uuid.UUID
 	if rawDiv := strings.TrimSpace(in.DivisionID); rawDiv != "" {
 		parsed, err := uuid.Parse(rawDiv)
 		if err != nil || parsed == uuid.Nil {
-			fields["division_id"] = "Filter division_id harus berupa UUID valid"
+			fields["division_id"] = "division_id filter must be a valid UUID"
 		} else {
 			divID = &parsed
 		}
@@ -91,35 +91,35 @@ func validateUploadInput(in UploadDocumentInput, maxUploadBytes int64) (*cleanUp
 
 	title := strings.TrimSpace(in.Title)
 	if title == "" || len(title) > 255 {
-		fields["title"] = "Judul dokumen wajib diisi (maksimal 255 karakter)"
+		fields["title"] = "Document title is required (maximum 255 characters)"
 	}
 
 	version := strings.TrimSpace(in.Version)
 	if version == "" || len(version) > 50 {
-		fields["version"] = "Versi dokumen wajib diisi (maksimal 50 karakter, contoh: v1.0)"
+		fields["version"] = "Document version is required (maximum 50 characters, e.g., v1.0)"
 	}
 
 	accessLevel := strings.TrimSpace(in.AccessLevel)
 	if !isValidAccessLevel(accessLevel) {
-		fields["access_level"] = "Hak akses harus 'all_staff', 'division_only', atau 'manager_only'"
+		fields["access_level"] = "Access level must be 'all_staff', 'division_only', or 'manager_only'"
 	}
 
 	status := strings.TrimSpace(in.Status)
 	if status == "" {
 		status = StatusDraft
 	} else if !isValidStatus(status) {
-		fields["status"] = "Status harus 'draft' atau 'published'"
+		fields["status"] = "Status must be 'draft' or 'published'"
 	}
 
 	var divID *uuid.UUID
 	rawDiv := strings.TrimSpace(in.DivisionID)
 	if accessLevel == AccessDivisionOnly {
 		if rawDiv == "" {
-			fields["division_id"] = "Divisi wajib dipilih ketika hak akses adalah 'division_only'"
+			fields["division_id"] = "Target division is required when access level is 'division_only'"
 		} else {
 			parsed, err := uuid.Parse(rawDiv)
 			if err != nil || parsed == uuid.Nil {
-				fields["division_id"] = "division_id harus berupa UUID valid"
+				fields["division_id"] = "division_id must be a valid UUID"
 			} else {
 				divID = &parsed
 			}
@@ -129,11 +129,11 @@ func validateUploadInput(in UploadDocumentInput, maxUploadBytes int64) (*cleanUp
 	fileName := filepath.Base(strings.TrimSpace(in.FileName))
 	fileType, ok := detectAllowedFileType(fileName)
 	if fileName == "" || fileName == "." || !ok {
-		fields["file"] = "Tipe file harus .pdf, .docx, .txt, atau .md"
+		fields["file"] = "File format must be .pdf, .docx, .txt, or .md"
 	} else if len(in.FileBytes) == 0 {
-		fields["file"] = "File dokumen tidak boleh kosong"
+		fields["file"] = "Uploaded document file cannot be empty"
 	} else if int64(len(in.FileBytes)) > maxUploadBytes {
-		fields["file"] = fmt.Sprintf("Ukuran file melebihi batas maksimal %d MB", maxUploadBytes/(1024*1024))
+		fields["file"] = fmt.Sprintf("File size exceeds the %d MB maximum limit", maxUploadBytes/(1024*1024))
 	} else if sigErr := validateFileContentSignature(fileType, in.FileBytes); sigErr != "" {
 		fields["file"] = sigErr
 	}
@@ -165,7 +165,7 @@ func buildDocumentUpdates(existing Document, in UpdateDocumentInput) (map[string
 	if in.Title != nil {
 		title := strings.TrimSpace(*in.Title)
 		if title == "" || len(title) > 255 {
-			fields["title"] = "Judul dokumen wajib diisi (maksimal 255 karakter)"
+			fields["title"] = "Document title is required (maximum 255 characters)"
 		} else {
 			updates["title"] = title
 		}
@@ -174,7 +174,7 @@ func buildDocumentUpdates(existing Document, in UpdateDocumentInput) (map[string
 	if in.Version != nil {
 		version := strings.TrimSpace(*in.Version)
 		if version == "" || len(version) > 50 {
-			fields["version"] = "Versi dokumen wajib diisi (maksimal 50 karakter)"
+			fields["version"] = "Document version is required (maximum 50 characters)"
 		} else {
 			updates["version"] = version
 		}
@@ -183,7 +183,7 @@ func buildDocumentUpdates(existing Document, in UpdateDocumentInput) (map[string
 	if in.Status != nil {
 		status := strings.TrimSpace(*in.Status)
 		if !isValidStatus(status) {
-			fields["status"] = "Status harus 'draft' atau 'published'"
+			fields["status"] = "Status must be 'draft' or 'published'"
 		} else {
 			updates["status"] = status
 		}
@@ -193,7 +193,7 @@ func buildDocumentUpdates(existing Document, in UpdateDocumentInput) (map[string
 	if in.AccessLevel != nil {
 		access := strings.TrimSpace(*in.AccessLevel)
 		if !isValidAccessLevel(access) {
-			fields["access_level"] = "Hak akses harus 'all_staff', 'division_only', atau 'manager_only'"
+			fields["access_level"] = "Access level must be 'all_staff', 'division_only', or 'manager_only'"
 		} else {
 			effectiveAccess = access
 			updates["access_level"] = access
@@ -208,7 +208,7 @@ func buildDocumentUpdates(existing Document, in UpdateDocumentInput) (map[string
 		} else {
 			parsed, err := uuid.Parse(rawDiv)
 			if err != nil || parsed == uuid.Nil {
-				fields["division_id"] = "division_id harus berupa UUID valid"
+				fields["division_id"] = "division_id must be a valid UUID"
 			} else {
 				effectiveDiv = &parsed
 			}
@@ -217,7 +217,7 @@ func buildDocumentUpdates(existing Document, in UpdateDocumentInput) (map[string
 
 	if effectiveAccess == AccessDivisionOnly {
 		if effectiveDiv == nil {
-			fields["division_id"] = "Divisi wajib dipilih ketika hak akses adalah 'division_only'"
+			fields["division_id"] = "Target division is required when access level is 'division_only'"
 		} else {
 			updates["division_id"] = *effectiveDiv
 		}
@@ -241,7 +241,7 @@ func verifyDivisionInOrg(db *gorm.DB, orgID, divID uuid.UUID) error {
 		return err
 	}
 	if count == 0 {
-		return httpx.SingleFieldFault("division_id", "Divisi tidak ditemukan di organisasi Anda")
+		return httpx.SingleFieldFault("division_id", "Division was not found in your organization")
 	}
 	return nil
 }
@@ -308,19 +308,19 @@ func validateFileContentSignature(fileType string, data []byte) string {
 	switch fileType {
 	case "pdf":
 		if !bytes.HasPrefix(data, []byte("%PDF-")) {
-			return "Isi file tidak valid: bukan dokumen PDF yang sah"
+			return "Invalid file content: file is not a valid PDF document"
 		}
 	case "docx":
 		if len(data) < 4 || !bytes.HasPrefix(data, []byte{'P', 'K', 0x03, 0x04}) {
-			return "Isi file tidak valid: bukan dokumen DOCX yang sah"
+			return "Invalid file content: file is not a valid DOCX document"
 		}
 	case "txt", "md":
 		if bytes.IndexByte(data, 0x00) != -1 || !utf8.Valid(data) {
-			return "Isi file teks/markdown wajib berformat teks UTF-8 yang valid"
+			return "Plain text and Markdown files must be valid UTF-8 text"
 		}
 		sniffed := http.DetectContentType(data)
 		if !strings.HasPrefix(sniffed, "text/") && sniffed != "application/octet-stream" {
-			return "Isi file tidak cocok dengan format teks/markdown"
+			return "File content does not match plain text or Markdown format"
 		}
 	}
 	return ""

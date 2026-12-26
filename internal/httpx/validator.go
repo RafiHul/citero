@@ -14,7 +14,7 @@ type ValidationFault struct {
 }
 
 func (v *ValidationFault) Error() string {
-	return "validasi input gagal"
+	return "input validation failed"
 }
 
 func NewValidationFault(fields map[string]string) *ValidationFault {
@@ -69,7 +69,7 @@ func NormalizePagination(page, limit int) (cleanPage int, cleanLimit int, offset
 
 func ValidatePasswordStrength(password string) string {
 	if len([]rune(password)) < 10 || len([]byte(password)) > 72 {
-		return "Password wajib 10-72 karakter"
+		return "Password must be between 10 and 72 characters"
 	}
 
 	hasLetter := false
@@ -83,7 +83,7 @@ func ValidatePasswordStrength(password string) string {
 	}
 
 	if !hasLetter || !hasDigitOrSymbol {
-		return "Password wajib mengandung kombinasi huruf dan angka atau simbol"
+		return "Password must include both letters and numbers or symbols"
 	}
 	return ""
 }

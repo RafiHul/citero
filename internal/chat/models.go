@@ -15,7 +15,7 @@ const (
 	SenderAssistant = "assistant"
 	DefaultTopK     = 8
 
-	SafeFallbackMessage = "Maaf, saya tidak menemukan informasi mengenai hal tersebut di dokumen SOP yang dapat Anda akses. Silakan konfirmasi ke Manajer atau PIC divisi terkait."
+	SafeFallbackMessage = "I could not find any information about that in the SOP documents you are authorized to access. Please confirm directly with your division manager or PIC."
 )
 
 type UUIDArray []uuid.UUID
@@ -157,7 +157,7 @@ func marshalCitations(citations []CitationDTO) (json.RawMessage, error) {
 	}
 	b, err := json.Marshal(citations)
 	if err != nil {
-		return nil, fmt.Errorf("gagal encode citations: %w", err)
+		return nil, fmt.Errorf("failed to encode citations: %w", err)
 	}
 	return json.RawMessage(b), nil
 }

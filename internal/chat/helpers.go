@@ -21,9 +21,9 @@ func validateAskRequest(in AskRequest) (string, *uuid.UUID, error) {
 
 	question := strings.TrimSpace(in.Question)
 	if question == "" {
-		fields["question"] = "Pertanyaan tidak boleh kosong"
+		fields["question"] = "Question cannot be empty"
 	} else if len([]rune(question)) > 2000 {
-		fields["question"] = "Pertanyaan maksimal 2000 karakter"
+		fields["question"] = "Question must not exceed 2000 characters"
 	}
 
 	var sessionID *uuid.UUID
@@ -32,7 +32,7 @@ func validateAskRequest(in AskRequest) (string, *uuid.UUID, error) {
 		if raw != "" {
 			parsed, err := uuid.Parse(raw)
 			if err != nil || parsed == uuid.Nil {
-				fields["session_id"] = "session_id harus berupa UUID valid"
+				fields["session_id"] = "session_id must be a valid UUID"
 			} else {
 				sessionID = &parsed
 			}
@@ -239,12 +239,12 @@ func toContextChunks(retrieved []RetrievedChunk) []aiclient.ContextChunk {
 
 func formatLocationLabel(pageNumber *int, sectionTitle *string) string {
 	if pageNumber != nil && *pageNumber > 0 {
-		return fmt.Sprintf("Hal. %d", *pageNumber)
+		return fmt.Sprintf("Page %d", *pageNumber)
 	}
 	if sectionTitle != nil && strings.TrimSpace(*sectionTitle) != "" {
 		return strings.TrimSpace(*sectionTitle)
 	}
-	return "Dokumen"
+	return "Document"
 }
 
 func formatCitationLabel(docTitle, version string, pageNumber *int, sectionTitle *string) string {
@@ -253,7 +253,7 @@ func formatCitationLabel(docTitle, version string, pageNumber *int, sectionTitle
 		base = fmt.Sprintf("%s %s", base, strings.TrimSpace(version))
 	}
 	if pageNumber != nil && *pageNumber > 0 {
-		return fmt.Sprintf("%s • Hal. %d", base, *pageNumber)
+		return fmt.Sprintf("%s • Page %d", base, *pageNumber)
 	}
 	if sectionTitle != nil && strings.TrimSpace(*sectionTitle) != "" {
 		return fmt.Sprintf("%s • %s", base, strings.TrimSpace(*sectionTitle))
@@ -299,7 +299,7 @@ func buildSessionTitle(question string) string {
 
 func derefTitle(t *string) string {
 	if t == nil || strings.TrimSpace(*t) == "" {
-		return "Percakapan Baru"
+		return "New Conversation"
 	}
 	return *t
 }

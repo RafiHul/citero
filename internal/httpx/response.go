@@ -68,7 +68,7 @@ func Conflict(c *gin.Context, message string, details any) {
 
 func PayloadTooLarge(c *gin.Context, message string) {
 	if message == "" {
-		message = "Ukuran request melebihi batas maksimal yang diizinkan"
+		message = "Request payload exceeds the maximum allowed size"
 	}
 	Error(c, http.StatusRequestEntityTooLarge, CodePayloadTooLarge, message, nil)
 }
@@ -83,7 +83,7 @@ func TooManyRequests(c *gin.Context, message string, retryAfterSeconds int) {
 	}
 	c.Header("Retry-After", strconv.Itoa(retryAfterSeconds))
 	if message == "" {
-		message = "Terlalu banyak permintaan. Silakan coba lagi beberapa saat lagi."
+		message = "Too many requests. Please try again in a moment."
 	}
 	Error(c, http.StatusTooManyRequests, CodeTooManyRequests, message, map[string]any{
 		"retry_after_seconds": retryAfterSeconds,
@@ -92,7 +92,7 @@ func TooManyRequests(c *gin.Context, message string, retryAfterSeconds int) {
 
 func InternalError(c *gin.Context, message string) {
 	if message == "" {
-		message = "Terjadi kesalahan internal pada server"
+		message = "An internal server error occurred"
 	}
 	Error(c, http.StatusInternalServerError, CodeInternalError, message, nil)
 }
@@ -116,10 +116,10 @@ func BindJSON(c *gin.Context, dst any) bool {
 	if err := c.ShouldBindJSON(dst); err != nil {
 		var maxBytesErr *http.MaxBytesError
 		if errors.As(err, &maxBytesErr) {
-			PayloadTooLarge(c, "Ukuran payload JSON melebihi batas maksimal 1 MB")
+			PayloadTooLarge(c, "JSON payload exceeds the 1 MB maximum size limit")
 			return false
 		}
-		BadRequest(c, "Format JSON tidak valid", nil)
+		BadRequest(c, "Malformed JSON request body", nil)
 		return false
 	}
 	return true
