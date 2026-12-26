@@ -76,6 +76,10 @@ export function getAskService(): CopilotAskService {
 
 const startupPort = Number(process.env.PORT ?? '4111') || 4111;
 
+if (process.env.NODE_ENV !== 'test') {
+  getRuntimeConfig();
+}
+
 const internalAuth = createInternalAuthMiddleware(() => getRuntimeConfig().internalApiKey);
 const productionApiGuard = createProductionApiSurfaceGuard(() => {
   const cfg = getRuntimeConfig();
@@ -92,9 +96,18 @@ export const mastra = new Mastra({
   agents: { sopCopilot: sopCopilotAgent },
   server: {
     port: startupPort,
+    cors: false,
     middleware: [
       {
         path: '/api/*',
+        handler: productionApiGuard,
+      },
+      {
+        path: '/swagger-ui*',
+        handler: productionApiGuard,
+      },
+      {
+        path: '/openapi.json',
         handler: productionApiGuard,
       },
     ],

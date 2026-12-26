@@ -19,6 +19,7 @@
     "node": ">=22.13.0"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "^3.0.112",
     "@mastra/core": "1.91.0",
     "@mastra/duckdb": "1.19.4",
     "@mastra/libsql": "1.35.1",

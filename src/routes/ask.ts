@@ -1,5 +1,6 @@
 import { registerApiRoute } from '@mastra/core/server';
 import type { Context, MiddlewareHandler } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { InternalErrorCode, jsonError } from '../http/errors';
 import { SsrfBlockedError } from '../security/ssrf-guard';
 import { AskRequestSchema, CopilotAskService } from '../services/ask';
@@ -51,9 +52,15 @@ export function createInternalAskRoute(
   internalAuth: MiddlewareHandler,
   getService: () => CopilotAskService,
 ) {
+  const jsonBodyLimit = bodyLimit({
+    maxSize: 2 * 1024 * 1024,
+    onError: (c) =>
+      jsonError(c, 413, InternalErrorCode.PAYLOAD_TOO_LARGE, 'JSON payload exceeds 2 MB limit.'),
+  });
+
   return registerApiRoute('/internal/ask', {
     method: 'POST',
-    middleware: [internalAuth],
+    middleware: [internalAuth, jsonBodyLimit],
     handler: async (c) => handleAskRequest(c, getService()),
   });
 }

@@ -1,5 +1,6 @@
 import { registerApiRoute } from '@mastra/core/server';
 import type { Context, MiddlewareHandler } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { InternalErrorCode, jsonError } from '../http/errors';
 import { DocumentIngestionService } from '../ingest/service';
 import {
@@ -133,9 +134,24 @@ export function createInternalIngestRoute(
   getService: () => DocumentIngestionService,
   getMaxUploadBytes: () => number,
 ) {
+  const streamBodyGuard: MiddlewareHandler = async (c, next) => {
+    const maxBytes = getMaxUploadBytes() + MULTIPART_OVERHEAD_BYTES;
+    const limiter = bodyLimit({
+      maxSize: maxBytes,
+      onError: (ctx) =>
+        jsonError(
+          ctx,
+          413,
+          InternalErrorCode.PAYLOAD_TOO_LARGE,
+          `Uploaded request exceeds the ${Math.floor(getMaxUploadBytes() / (1024 * 1024))} MB maximum size limit.`,
+        ),
+    });
+    return limiter(c, next);
+  };
+
   return registerApiRoute('/internal/ingest', {
     method: 'POST',
-    middleware: [internalAuth],
+    middleware: [internalAuth, streamBodyGuard],
     handler: async (c) => handleIngestRequest(c, getService(), getMaxUploadBytes()),
   });
 }

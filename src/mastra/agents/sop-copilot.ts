@@ -1,6 +1,8 @@
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { Agent } from '@mastra/core/agent';
 import { RequestContext } from '@mastra/core/request-context';
 import { z } from 'zod';
+import { createSafeOutboundFetch } from '../../security/ssrf-guard';
 
 export interface AskContextChunk {
   chunk_id: string;
@@ -14,6 +16,7 @@ export interface SopCopilotRuntimeConfig {
   baseUrl: string;
   apiKey: string;
   modelName: string;
+  fetchFn?: typeof fetch;
 }
 
 export type SopCopilotRequestContext = {
@@ -56,15 +59,19 @@ function sanitizeAttribute(value: string): string {
   return value.replace(/"/g, "'").replace(/[\r\n]+/g, ' ').trim();
 }
 
+export function sanitizePromptDelimiters(value: string): string {
+  return value.replace(/\[(\/?(?:CHUNK|CONTEXT|QUESTION)\b[^\]]*)\]/gi, '($1)');
+}
+
 export function buildSopCopilotPrompt(question: string, chunks: AskContextChunk[]): string {
   const formattedChunks = chunks
     .map(
       (chunk) =>
-        `[CHUNK id="${sanitizeAttribute(chunk.chunk_id)}" doc="${sanitizeAttribute(chunk.document_title)}" version="${sanitizeAttribute(chunk.version)}" location="${sanitizeAttribute(chunk.location)}"]\n${chunk.content}\n[/CHUNK]`,
+        `[CHUNK id="${sanitizeAttribute(chunk.chunk_id)}" doc="${sanitizeAttribute(chunk.document_title)}" version="${sanitizeAttribute(chunk.version)}" location="${sanitizeAttribute(chunk.location)}"]\n${sanitizePromptDelimiters(chunk.content)}\n[/CHUNK]`,
     )
     .join('\n\n');
 
-  return `[CONTEXT]\n${formattedChunks}\n[/CONTEXT]\n\n[QUESTION]\n${question.trim()}\n[/QUESTION]`;
+  return `[CONTEXT]\n${formattedChunks}\n[/CONTEXT]\n\n[QUESTION]\n${sanitizePromptDelimiters(question.trim())}\n[/QUESTION]`;
 }
 
 export function buildSopCopilotRequestContext(
@@ -74,6 +81,11 @@ export function buildSopCopilotRequestContext(
   ctx.set('llmConfig', config);
   return ctx;
 }
+
+const fallbackSafeFetch = createSafeOutboundFetch({
+  requireHttps: process.env.NODE_ENV === 'production',
+  allowPrivateHosts: false,
+});
 
 export const sopCopilotAgent = new Agent({
   id: 'sop-copilot',
@@ -86,11 +98,15 @@ export const sopCopilotAgent = new Agent({
     if (!cfg || !cfg.baseUrl || !cfg.apiKey || !cfg.modelName) {
       throw new Error('Missing dynamic llmConfig in RequestContext.');
     }
-    return {
-      providerId: 'openai-compatible',
-      modelId: cfg.modelName,
-      url: cfg.baseUrl,
+
+    const provider = createOpenAICompatible({
+      name: 'openai-compatible',
+      baseURL: cfg.baseUrl,
       apiKey: cfg.apiKey,
-    };
+      fetch: cfg.fetchFn ?? fallbackSafeFetch,
+      supportsStructuredOutputs: true,
+    });
+
+    return provider.chatModel(cfg.modelName);
   },
 });

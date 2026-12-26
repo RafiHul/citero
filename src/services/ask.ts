@@ -8,7 +8,12 @@ import {
   type SopAnswerOutput,
   type SopCopilotRequestContext,
 } from '../mastra/agents/sop-copilot';
-import { assertSafeOutboundUrl, type OutboundUrlPolicy } from '../security/ssrf-guard';
+import {
+  assertSafeOutboundUrl,
+  createSafeOutboundFetch,
+  SsrfBlockedError,
+  type OutboundUrlPolicy,
+} from '../security/ssrf-guard';
 import { UpstreamAiError } from './embedding';
 
 export const DEFAULT_SAFE_FALLBACK_MESSAGE =
@@ -137,10 +142,12 @@ export class CopilotAskService {
     }
 
     const prompt = buildSopCopilotPrompt(payload.question, payload.chunks);
+    const safeFetch = createSafeOutboundFetch(this.urlPolicy);
     const requestContext = buildSopCopilotRequestContext({
       baseUrl: safeUrl.toString().replace(/\/+$/, ''),
       apiKey: payload.llm_config.api_key,
       modelName: payload.llm_config.model_name,
+      fetchFn: safeFetch,
     });
 
     let rawOutput: SopAnswerOutput;
@@ -153,7 +160,7 @@ export class CopilotAskService {
         abortSignal,
       });
     } catch (err) {
-      if (abortSignal?.aborted) {
+      if (abortSignal?.aborted || err instanceof SsrfBlockedError) {
         throw err;
       }
       throw new UpstreamAiError(

@@ -1,5 +1,6 @@
 import { registerApiRoute } from '@mastra/core/server';
 import type { Context, MiddlewareHandler } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { InternalErrorCode, jsonError } from '../http/errors';
 import { UpstreamAiError } from '../services/embedding';
@@ -58,9 +59,15 @@ export function createInternalEmbedRoute(
   internalAuth: MiddlewareHandler,
   getEmbedder: () => TextEmbedder,
 ) {
+  const jsonBodyLimit = bodyLimit({
+    maxSize: 1024 * 1024,
+    onError: (c) =>
+      jsonError(c, 413, InternalErrorCode.PAYLOAD_TOO_LARGE, 'JSON payload exceeds 1 MB limit.'),
+  });
+
   return registerApiRoute('/internal/embed', {
     method: 'POST',
-    middleware: [internalAuth],
+    middleware: [internalAuth, jsonBodyLimit],
     handler: async (c) => handleEmbedRequest(c, getEmbedder()),
   });
 }
