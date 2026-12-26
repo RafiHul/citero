@@ -1,6 +1,7 @@
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { ApiError, configureApiAuth, getMeApi, loginApi, registerOrgApi } from '#lib/api/index.js';
+import { sessionsState } from '#lib/state/sessions.svelte.js';
 import type {
 	AuthResponse,
 	LoginInput,
@@ -118,6 +119,7 @@ class AuthState {
 		this.token = null;
 		this.user = null;
 		this.organization = null;
+		sessionsState.reset();
 		writeStoredToken(null);
 	}
 
