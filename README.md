@@ -52,6 +52,21 @@ Open `http://localhost:5173` in your browser.
 
 ---
 
+## Running with Docker Compose
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+Open `http://localhost:5173` in your browser.
+
+Notes:
+- `PUBLIC_API_BASE_URL` defaults to `http://localhost:8080` and is passed at build time and runtime from `.env`.
+- If you change `PUBLIC_API_BASE_URL` in `.env`, rebuild the image with `docker compose up -d --build`.
+
+---
+
 ## Quality Checks & Production Build
 
 ```bash
