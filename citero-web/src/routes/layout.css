@@ -1,0 +1,48 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/forms';
+@plugin '@tailwindcss/typography';
+
+@theme {
+	--color-cream-canvas: #f7f5ef;
+	--color-cream-surface: #f5f0e6;
+	--color-cream-border: #e4ddd0;
+	--color-cream-border-strong: #d4cbb9;
+
+	--color-emerald-brand: #0b6e4f;
+	--color-emerald-brand-hover: #08563d;
+	--color-emerald-tint: #e6f2ee;
+	--color-emerald-ink: #084c36;
+
+	--color-gold-accent: #c6a15b;
+	--color-gold-tint: #f8f1e3;
+	--color-gold-border: #e3cfa3;
+	--color-gold-ink: #5c4416;
+
+	--color-ink-primary: #18221e;
+	--color-ink-secondary: #4e5a54;
+	--color-ink-muted: #6b7771;
+}
+
+@layer base {
+	html {
+		font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+		caret-color: #0b6e4f;
+	}
+
+	a {
+		text-underline-offset: 3px;
+	}
+
+	:focus-visible {
+		outline: 2px solid #0b6e4f;
+		outline-offset: 2px;
+	}
+
+	dialog::backdrop {
+		background-color: rgb(24 34 30 / 0.42);
+	}
+}
+
+.tabular-nums {
+	font-variant-numeric: tabular-nums;
+}
