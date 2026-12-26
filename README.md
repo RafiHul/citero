@@ -66,7 +66,22 @@ make migrate-down
 
 *(Or run directly via Go: `go run ./cmd/migrate up` / `status` / `down`).*
 
-### 3. Start the API Server
+### 3. Seed Initial Organization & Super Admin (Optional)
+
+Run the idempotent seeder to create a starter organization and initial Admin (`admin`) account:
+
+```bash
+make seed
+```
+
+*(Or `go run ./cmd/seed`.)*
+
+Default development values (overridable via `SEED_ORG_NAME`, `SEED_ORG_SLUG`, `SEED_ADMIN_NAME`, `SEED_ADMIN_EMAIL`, and `SEED_ADMIN_PASSWORD`):
+- **Organization Slug:** `citero-demo` (`Citero Demo Organization`)
+- **Email:** `admin@citero.local`
+- **Password:** `CiteroAdmin123!`
+
+### 4. Start the API Server
 
 ```bash
 make run
