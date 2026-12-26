@@ -10,6 +10,7 @@ import {
 } from '@mastra/observability';
 import { loadEnvConfig, type EnvConfig } from '../config/env';
 import { DocumentIngestionService } from '../ingest/service';
+import { createInternalAskRoute } from '../routes/ask';
 import { createInternalEmbedRoute } from '../routes/embed';
 import { createHealthRoute, createInternalHealthRoute } from '../routes/health';
 import { createInternalIngestRoute } from '../routes/ingest';
@@ -17,12 +18,15 @@ import {
   createInternalAuthMiddleware,
   createProductionApiSurfaceGuard,
 } from '../security/internal-auth';
-import { createSafeOutboundFetch } from '../security/ssrf-guard';
+import { createSafeOutboundFetch, type OutboundUrlPolicy } from '../security/ssrf-guard';
+import { CopilotAskService } from '../services/ask';
 import { PlatformEmbeddingService } from '../services/embedding';
+import { sopCopilotAgent } from './agents/sop-copilot';
 
 let cachedConfig: EnvConfig | null = null;
 let cachedEmbeddingService: PlatformEmbeddingService | null = null;
 let cachedIngestionService: DocumentIngestionService | null = null;
+let cachedAskService: CopilotAskService | null = null;
 
 export function getRuntimeConfig(): EnvConfig {
   if (!cachedConfig) {
@@ -31,13 +35,18 @@ export function getRuntimeConfig(): EnvConfig {
   return cachedConfig;
 }
 
+function getOutboundUrlPolicy(): OutboundUrlPolicy {
+  const cfg = getRuntimeConfig();
+  return {
+    requireHttps: cfg.nodeEnv === 'production' && !cfg.allowPrivateLlmUrls,
+    allowPrivateHosts: cfg.allowPrivateLlmUrls,
+  };
+}
+
 export function getEmbeddingService(): PlatformEmbeddingService {
   if (!cachedEmbeddingService) {
     const cfg = getRuntimeConfig();
-    const safeFetch = createSafeOutboundFetch({
-      requireHttps: cfg.nodeEnv === 'production' && !cfg.allowPrivateLlmUrls,
-      allowPrivateHosts: cfg.allowPrivateLlmUrls,
-    });
+    const safeFetch = createSafeOutboundFetch(getOutboundUrlPolicy());
     cachedEmbeddingService = new PlatformEmbeddingService({
       baseUrl: cfg.embeddingBaseUrl,
       apiKey: cfg.embeddingApiKey,
@@ -56,6 +65,15 @@ export function getIngestionService(): DocumentIngestionService {
   return cachedIngestionService;
 }
 
+export function getAskService(): CopilotAskService {
+  if (!cachedAskService) {
+    cachedAskService = new CopilotAskService({
+      urlPolicy: getOutboundUrlPolicy(),
+    });
+  }
+  return cachedAskService;
+}
+
 const startupPort = Number(process.env.PORT ?? '4111') || 4111;
 
 const internalAuth = createInternalAuthMiddleware(() => getRuntimeConfig().internalApiKey);
@@ -71,6 +89,7 @@ export const mastra = new Mastra({
   bundler: {
     externals: ['@duckdb/node-bindings'],
   },
+  agents: { sopCopilot: sopCopilotAgent },
   server: {
     port: startupPort,
     middleware: [
@@ -88,6 +107,7 @@ export const mastra = new Mastra({
         getIngestionService,
         () => getRuntimeConfig().maxUploadBytes,
       ),
+      createInternalAskRoute(internalAuth, getAskService),
     ],
   },
   storage: new MastraCompositeStore({

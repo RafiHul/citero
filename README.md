@@ -1,58 +1,100 @@
-# citero-ai
+# Citero AI (`citero-ai`)
 
-Welcome to your new [Mastra](https://mastra.ai) project! We're excited to see what you build.
+Internal AI orchestration, document ingestion, and strict-grounding RAG service for **Citero — Internal AI Knowledge Base & SOP Copilot**, built with **Mastra**, **TypeScript**, and **Zod**.
 
-This starter provides you with a general-purpose Mastra agent that can research current information, manage multi-step tasks, work with local files, run approved shell commands, and create recurring schedules.
+---
 
-## Features
+## Responsibilities
 
-- A local `workspace/` for files and command execution (created under `src/mastra/public/workspace/` when running `mastra dev`)
-- Approval gates for file changes, deletions, and shell commands
-- Conversation memory, generated thread titles, and task tracking
-- Built-in web search and direct web page fetching
-- Recurring schedules that persist across restarts
-- Local libSQL storage and DuckDB observability, with optional Turso storage
-- A bundled Mastra skill that helps coding agents use current Mastra APIs
+- **Document Parsing & Chunking (`/internal/ingest`):** Extracts text per page from `.pdf` (detecting scanned/image-only PDFs without a text layer and returning `422 UNPROCESSABLE_DOCUMENT`), preserves `H1`–`H3` headings as `section_title` in `.docx` and `.md`, normalizes `.txt`, and splits text recursively (`~600` tokens / `2,400` chars with `~100` token / `400` char overlap) without crossing page or heading boundaries.
+- **Fixed Platform Embeddings (`/internal/embed` & batch ingestion):** Generates `1536`-dimension vectors locked to **`openai/text-embedding-3-small`** via `EMBEDDING_BASE_URL` + `EMBEDDING_API_KEY` (batched up to 50 chunks with exponential backoff retries).
+- **Dynamic Per-Organization SOP Copilot (`/internal/ask`):** Runs the Mastra `sopCopilot` agent with each organization's OpenAI-compatible `llm_config` (`base_url`, `api_key`, `model_name`, `temperature`, `max_tokens`) passed per request, enforcing strict `[CONTEXT]` grounding and Zod `structuredOutput` citations.
+- **Security:** Protects all `/internal/*` endpoints with constant-time `X-Internal-API-Key` verification and enforces an outbound SSRF + DNS-rebinding egress guard on dynamic LLM URLs.
 
-## Get started
+---
 
-Set your `OPENAI_API_KEY` in `.env` or in your environment, then run:
+## Prerequisites
 
-```shell
+1. **Node.js** (`>= 22.13.0`)
+2. An API key for `openai/text-embedding-3-small` (e.g., OpenRouter or OpenAI)
+3. **`citero-api`** configured with matching `INTERNAL_API_KEY`
+
+---
+
+## Setup & Running Locally
+
+### 1. Install Dependencies
+
+```bash
+npm install
+```
+
+### 2. Configure Environment Variables
+
+Copy `.env.example` to `.env`:
+
+```bash
+cp .env.example .env
+```
+
+Key environment variables:
+- `PORT` — HTTP port for `citero-ai` (defaults to `4111`).
+- `INTERNAL_API_KEY` — Shared secret matching `citero-api`'s `INTERNAL_API_KEY` (minimum 24 non-placeholder characters in `production`).
+- `EMBEDDING_BASE_URL` — OpenAI-compatible embeddings base URL (e.g., `https://openrouter.ai/api/v1` or `https://api.openai.com/v1`).
+- `EMBEDDING_API_KEY` — Platform API key used for `openai/text-embedding-3-small`.
+- `ALLOW_PRIVATE_LLM_URLS` — Set `false` (required in `production`; set `true` only for local dev models like Ollama).
+
+### 3. Start the Service
+
+```bash
+# Development mode (hot reload + Mastra Studio on http://localhost:4111)
 npm run dev
 ```
 
-Open [http://localhost:4111](http://localhost:4111) in your browser to access [Mastra Studio](https://mastra.ai/docs/studio/overview).
+Verify health:
 
-Select **Agent** in Mastra Studio and try one of these prompts:
+```bash
+curl http://localhost:4111/health
+```
 
-- `Get the weather forecast for Austin this weekend.`
-- `Create a landing page for a Japanese sakura festival.`
-- `Check the SPCX stock price now, then check it every minute.`
+### 4. Connect `citero-api` to `citero-ai`
 
-The agent asks for approval before it changes files or runs commands. When it creates a schedule, it returns an ID that you can use to pause the schedule.
+In `citero-api/.env`, set:
 
-## Workspace safety
+```env
+AI_MOCK_MODE=false
+AI_SERVICE_URL=http://localhost:4111
+INTERNAL_API_KEY=<same-secret-as-citero-ai>
+```
 
-The local filesystem tools stay inside the `workspace/` directory, which resolves relative to the server's working directory (`src/mastra/public/workspace/` during `mastra dev`). Shell commands start in that directory, but `LocalSandbox` does not provide operating-system isolation by default. Review command approvals carefully, and do not expose this template through an unauthenticated public server.
+---
 
-## Storage
+## Testing & Building
 
-The default `file:./mastra.db` database stores agent memory, tasks, and schedules locally. To use Turso, set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in `.env`.
+```bash
+# Run TypeScript typecheck
+npm run typecheck
 
-Recurring schedules continue to use model tokens until you pause them. Ask the agent to pause a schedule with the ID returned by `start_schedule`.
+# Run Vitest unit & route integration suite
+npm test
 
-## Making it yours
+# Build production Mastra bundle
+npm run build
 
-- Edit `src/mastra/agents/agent.ts` to change the model, instructions, memory, workspace, or approval policy.
-- Edit `src/mastra/tools/` to customize scheduling.
-- Edit `src/mastra/index.ts` to change storage and observability.
-- Add files or reusable skills under `src/mastra/public/workspace/` for the agent to use during `mastra dev`.
+# Start built production server
+npm start
+```
 
-## Learn more
+---
 
-To learn more about Mastra, visit our [documentation](https://mastra.ai/docs/). If you're new to AI agents, check out our [YouTube videos](https://youtube.com/@mastra-ai). You can also join our [Discord](https://discord.gg/mastra-ai) community to get help and share your projects.
+## Internal API Endpoints
 
-## Deploy to the Mastra platform
+All `/internal/*` routes require header `X-Internal-API-Key: <INTERNAL_API_KEY>`.
 
-The [Mastra platform](https://projects.mastra.ai) provides two products for deploying and managing AI applications built with the Mastra framework. Learn more in the [Mastra platform documentation](https://mastra.ai/docs/mastra-platform/overview).
+| Method & Path | Auth | Description |
+| :--- | :--- | :--- |
+| `GET /health` | Public | Service status and locked embedding model metadata |
+| `GET /internal/health` | `X-Internal-API-Key` | Authenticated internal connectivity check |
+| `POST /internal/embed` | `X-Internal-API-Key` | Embeds `{ text }` into a `1536`-dimension vector |
+| `POST /internal/ingest` | `X-Internal-API-Key` | Extracts, chunks, and embeds `.pdf`, `.docx`, `.txt`, or `.md` uploads (`<= 20 MB`) |
+| `POST /internal/ask` | `X-Internal-API-Key` | Generates a strict-grounded answer and verified citations using dynamic `llm_config` |
