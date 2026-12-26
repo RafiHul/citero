@@ -9,8 +9,10 @@ import {
   SensitiveDataFilter,
 } from '@mastra/observability';
 import { loadEnvConfig, type EnvConfig } from '../config/env';
+import { DocumentIngestionService } from '../ingest/service';
 import { createInternalEmbedRoute } from '../routes/embed';
 import { createHealthRoute, createInternalHealthRoute } from '../routes/health';
+import { createInternalIngestRoute } from '../routes/ingest';
 import {
   createInternalAuthMiddleware,
   createProductionApiSurfaceGuard,
@@ -20,6 +22,7 @@ import { PlatformEmbeddingService } from '../services/embedding';
 
 let cachedConfig: EnvConfig | null = null;
 let cachedEmbeddingService: PlatformEmbeddingService | null = null;
+let cachedIngestionService: DocumentIngestionService | null = null;
 
 export function getRuntimeConfig(): EnvConfig {
   if (!cachedConfig) {
@@ -42,6 +45,15 @@ export function getEmbeddingService(): PlatformEmbeddingService {
     });
   }
   return cachedEmbeddingService;
+}
+
+export function getIngestionService(): DocumentIngestionService {
+  if (!cachedIngestionService) {
+    cachedIngestionService = new DocumentIngestionService({
+      embedder: getEmbeddingService(),
+    });
+  }
+  return cachedIngestionService;
 }
 
 const startupPort = Number(process.env.PORT ?? '4111') || 4111;
@@ -71,6 +83,11 @@ export const mastra = new Mastra({
       createHealthRoute(),
       createInternalHealthRoute(internalAuth),
       createInternalEmbedRoute(internalAuth, getEmbeddingService),
+      createInternalIngestRoute(
+        internalAuth,
+        getIngestionService,
+        () => getRuntimeConfig().maxUploadBytes,
+      ),
     ],
   },
   storage: new MastraCompositeStore({
