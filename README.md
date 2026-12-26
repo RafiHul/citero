@@ -95,7 +95,29 @@ By default, the server listens on `http://localhost:8080`. Verify PostgreSQL and
 curl http://localhost:8080/health
 ```
 
-Expected response:
+---
+
+## Running with Docker Compose
+
+You can run `citero-api` along with PostgreSQL (`pgvector`), Redis, MinIO (S3-compatible storage + automatic bucket initialization), and automatic database migrations in one command:
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+Optional initial seed inside Docker:
+
+```bash
+docker compose run --rm api /app/seed
+```
+
+Notes:
+- `docker-compose.yml` automatically wires internal container addresses (`postgres`, `redis`, `minio`, and `http://host.docker.internal:4111` for `citero-ai`).
+- You can override those container defaults in `.env` via `DOCKER_DATABASE_URL`, `DOCKER_REDIS_URL`, `DOCKER_S3_ENDPOINT`, `DOCKER_S3_USE_PATH_STYLE`, and `DOCKER_AI_SERVICE_URL`.
+- MinIO Console is exposed on `http://localhost:9001`.
+
+Expected response from `/health`:
 ```json
 {
   "database": "connected",
