@@ -50,7 +50,7 @@ type ChatMessage struct {
 	Sender       string          `gorm:"column:sender;not null"`
 	Content      string          `gorm:"column:content;not null"`
 	CitationsRaw json.RawMessage `gorm:"type:jsonb;column:citations;not null"`
-	IsGrounded   bool            `gorm:"column:is_grounded;not null;default:true"`
+	IsGrounded   bool            `gorm:"column:is_grounded;not null"`
 	CreatedAt    time.Time       `gorm:"column:created_at"`
 }
 

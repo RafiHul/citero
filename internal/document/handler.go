@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"strconv"
 
@@ -128,6 +129,7 @@ func (h *Handler) UploadDocument(c *gin.Context) {
 			httpx.ValidationError(c, "Document validation failed", valErr.Fields)
 			return
 		}
+		log.Printf("upload document error: %v", err)
 		httpx.InternalError(c, "Failed to upload and store document")
 		return
 	}
