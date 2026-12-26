@@ -10,7 +10,7 @@
 
 ## Local Development
 
-Each service includes its own `Dockerfile`, `.dockerignore`, and `docker-compose.yml` for isolated local runs. See the respective `README.md` inside each directory:
+Each service includes its own `Dockerfile` and `.dockerignore`, and runs locally via its respective `README.md`:
 
 - [citero-api/README.md](./citero-api/README.md)
 - [citero-ai/README.md](./citero-ai/README.md)
